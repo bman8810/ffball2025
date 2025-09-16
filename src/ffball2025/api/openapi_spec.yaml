@@ -1,0 +1,866 @@
+openapi: 3.0.3
+info:
+  title: FFball2025 Fantasy Football Projection API
+  version: 1.0.0
+  description: |
+    League-aware fantasy football projection system API providing:
+    - Weekly player projections with uncertainty bands
+    - Waiver wire recommendations with breakout scores
+    - Team matchup analysis with Vegas integration
+    - Historical accuracy tracking and backtesting
+  contact:
+    name: FFball2025 Team
+    url: https://github.com/username/ffball2025
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Development server
+  - url: https://api.ffball2025.com/v1
+    description: Production server
+
+security:
+  - ApiKeyAuth: []
+  - BearerAuth: []
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Health check endpoint
+      operationId: getHealth
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "healthy"
+                  version:
+                    type: string
+                    example: "1.0.0"
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  /leagues:
+    get:
+      tags: [Leagues]
+      summary: Get all leagues
+      operationId: getLeagues
+      responses:
+        '200':
+          description: List of leagues
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/League'
+    post:
+      tags: [Leagues]
+      summary: Create a new league
+      operationId: createLeague
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLeagueRequest'
+      responses:
+        '201':
+          description: League created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/League'
+
+  /leagues/{leagueId}:
+    get:
+      tags: [Leagues]
+      summary: Get league by ID
+      operationId: getLeague
+      parameters:
+        - name: leagueId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: League details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/League'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /leagues/{leagueId}/projections:
+    get:
+      tags: [Projections]
+      summary: Get projections for a league
+      operationId: getProjections
+      parameters:
+        - name: leagueId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: season
+          in: query
+          required: true
+          schema:
+            type: integer
+            example: 2024
+        - name: week
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 18
+        - name: position
+          in: query
+          schema:
+            type: string
+            enum: [QB, RB, WR, TE, DST, K]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: List of player projections
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectionsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    post:
+      tags: [Projections]
+      summary: Generate new projections
+      operationId: generateProjections
+      parameters:
+        - name: leagueId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateProjectionsRequest'
+      responses:
+        '202':
+          description: Projection generation started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectionJob'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /leagues/{leagueId}/waivers:
+    get:
+      tags: [Waivers]
+      summary: Get waiver wire recommendations
+      operationId: getWaiverRecommendations
+      parameters:
+        - name: leagueId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: season
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: week
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: position
+          in: query
+          schema:
+            type: string
+            enum: [QB, RB, WR, TE, DST, K]
+        - name: minProjection
+          in: query
+          schema:
+            type: number
+            minimum: 0
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Waiver wire recommendations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaiverRecommendationsResponse'
+
+  /leagues/{leagueId}/rankings:
+    get:
+      tags: [Rankings]
+      summary: Get weekly player rankings
+      operationId: getWeeklyRankings
+      parameters:
+        - name: leagueId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: season
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: week
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: position
+          in: query
+          schema:
+            type: string
+            enum: [QB, RB, WR, TE, DST, K]
+      responses:
+        '200':
+          description: Player rankings by position
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RankingsResponse'
+
+  /leagues/{leagueId}/matchups:
+    get:
+      tags: [Matchups]
+      summary: Get team matchup analysis
+      operationId: getTeamMatchups
+      parameters:
+        - name: leagueId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: season
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: week
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: team
+          in: query
+          schema:
+            type: string
+            pattern: '^[A-Z]{2,3}$'
+      responses:
+        '200':
+          description: Team matchup data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchupsResponse'
+
+  /leagues/{leagueId}/accuracy:
+    get:
+      tags: [Analytics]
+      summary: Get projection accuracy metrics
+      operationId: getAccuracyMetrics
+      parameters:
+        - name: leagueId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: season
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: startWeek
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: endWeek
+          in: query
+          schema:
+            type: integer
+            maximum: 18
+        - name: position
+          in: query
+          schema:
+            type: string
+            enum: [QB, RB, WR, TE, DST, K]
+      responses:
+        '200':
+          description: Accuracy metrics by position and week
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccuracyMetricsResponse'
+
+  /jobs/{jobId}:
+    get:
+      tags: [Jobs]
+      summary: Get job status
+      operationId: getJobStatus
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Job status and results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectionJob'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    League:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: "Main League"
+        scoring_rules:
+          $ref: '#/components/schemas/ScoringRules'
+        roster_slots:
+          $ref: '#/components/schemas/RosterSlots'
+        created_at:
+          type: string
+          format: date-time
+      required: [id, name, scoring_rules, roster_slots]
+
+    CreateLeagueRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        scoring_rules:
+          $ref: '#/components/schemas/ScoringRules'
+        roster_slots:
+          $ref: '#/components/schemas/RosterSlots'
+      required: [name, scoring_rules, roster_slots]
+
+    ScoringRules:
+      type: object
+      properties:
+        pass_yards:
+          type: number
+          example: 0.04
+        pass_td:
+          type: number
+          example: 4.0
+        rush_yards:
+          type: number
+          example: 0.1
+        rush_td:
+          type: number
+          example: 6.0
+        rec_yards:
+          type: number
+          example: 0.1
+        rec_td:
+          type: number
+          example: 6.0
+        receptions:
+          type: number
+          example: 1.0
+        interceptions:
+          type: number
+          example: -2.0
+        fumbles:
+          type: number
+          example: -2.0
+      required: [pass_td, rush_td, rec_td]
+
+    RosterSlots:
+      type: object
+      properties:
+        QB:
+          type: integer
+          example: 1
+        RB:
+          type: integer
+          example: 2
+        WR:
+          type: integer
+          example: 3
+        TE:
+          type: integer
+          example: 1
+        FLEX:
+          type: integer
+          example: 1
+        DST:
+          type: integer
+          example: 1
+        K:
+          type: integer
+          example: 1
+      required: [QB, RB, WR, TE]
+
+    PlayerProjection:
+      type: object
+      properties:
+        player_id:
+          type: integer
+        player_name:
+          type: string
+          example: "Josh Allen"
+        position:
+          type: string
+          enum: [QB, RB, WR, TE, DST, K]
+        team:
+          type: string
+          example: "BUF"
+        season:
+          type: integer
+          example: 2024
+        week:
+          type: integer
+          example: 10
+        fantasy_points:
+          type: number
+          example: 22.5
+        projected_stats:
+          type: object
+          example:
+            pass_yards: 275.0
+            pass_touchdowns: 2.5
+            rush_yards: 35.0
+        uncertainty:
+          $ref: '#/components/schemas/UncertaintyMetrics'
+        ranking:
+          $ref: '#/components/schemas/RankingInfo'
+      required: [player_id, player_name, position, team, fantasy_points]
+
+    UncertaintyMetrics:
+      type: object
+      properties:
+        floor_points:
+          type: number
+          description: 10th percentile projection
+          example: 15.2
+        median_points:
+          type: number
+          description: 50th percentile projection
+          example: 22.5
+        ceiling_points:
+          type: number
+          description: 90th percentile projection
+          example: 29.8
+        uncertainty_band:
+          type: number
+          description: Difference between ceiling and floor
+          example: 14.6
+        boom_probability:
+          type: number
+          description: Probability of exceeding 1.5x median
+          example: 0.25
+        bust_probability:
+          type: number
+          description: Probability of scoring under 0.5x median
+          example: 0.15
+
+    RankingInfo:
+      type: object
+      properties:
+        overall_rank:
+          type: integer
+          example: 3
+        position_rank:
+          type: integer
+          example: 1
+        tier:
+          type: string
+          example: "Elite"
+        percentile:
+          type: number
+          example: 95.5
+
+    WaiverRecommendation:
+      type: object
+      properties:
+        player_id:
+          type: integer
+        player_name:
+          type: string
+          example: "Jayden Daniels"
+        position:
+          type: string
+        team:
+          type: string
+        projected_points:
+          type: number
+          example: 18.5
+        breakout_score:
+          type: number
+          description: Upside potential score
+          example: 45.2
+        upside:
+          type: number
+          description: 90th percentile projection
+          example: 26.8
+        floor:
+          type: number
+          description: 10th percentile projection
+          example: 12.1
+        recommendation_reason:
+          type: string
+          example: "High upside with favorable matchup"
+
+    TeamMatchup:
+      type: object
+      properties:
+        team_code:
+          type: string
+          example: "KC"
+        team_name:
+          type: string
+          example: "Kansas City Chiefs"
+        opponent_code:
+          type: string
+          example: "BUF"
+        opponent_name:
+          type: string
+          example: "Buffalo Bills"
+        home_away:
+          type: string
+          enum: [HOME, AWAY]
+        spread:
+          type: number
+          example: -3.5
+        total_points:
+          type: number
+          example: 48.5
+        implied_points:
+          type: number
+          example: 26.0
+        avg_team_projection:
+          type: number
+          example: 24.2
+
+    AccuracyMetrics:
+      type: object
+      properties:
+        season:
+          type: integer
+        week:
+          type: integer
+        position:
+          type: string
+        num_projections:
+          type: integer
+        mean_absolute_error:
+          type: number
+          example: 4.2
+        mean_bias:
+          type: number
+          example: -0.5
+        hit_rate_80pct:
+          type: number
+          description: Percentage of actual scores within 80% confidence interval
+          example: 78.5
+        hit_rate_50pct:
+          type: number
+          example: 52.1
+
+    GenerateProjectionsRequest:
+      type: object
+      properties:
+        season:
+          type: integer
+          example: 2024
+        week:
+          type: integer
+          minimum: 1
+          maximum: 18
+        run_async:
+          type: boolean
+          default: true
+        parameters:
+          type: object
+          properties:
+            method:
+              type: string
+              enum: [weighted_average, regression, ensemble]
+              default: weighted_average
+            lookback_weeks:
+              type: integer
+              minimum: 1
+              maximum: 17
+              default: 5
+      required: [season, week]
+
+    ProjectionJob:
+      type: object
+      properties:
+        job_id:
+          type: string
+          example: "proj_2024_w10_abc123"
+        status:
+          type: string
+          enum: [queued, running, completed, failed]
+        league_id:
+          type: integer
+        season:
+          type: integer
+        week:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        started_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+        progress:
+          type: object
+          properties:
+            current_step:
+              type: string
+            total_steps:
+              type: integer
+            completed_steps:
+              type: integer
+            estimated_completion:
+              type: string
+              format: date-time
+        result:
+          type: object
+          properties:
+            projections_generated:
+              type: integer
+            run_id:
+              type: string
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+
+    ProjectionsResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlayerProjection'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+        run_metadata:
+          type: object
+          properties:
+            run_id:
+              type: string
+            generated_at:
+              type: string
+              format: date-time
+            method:
+              type: string
+
+    WaiverRecommendationsResponse:
+      type: object
+      properties:
+        recommendations:
+          type: array
+          items:
+            $ref: '#/components/schemas/WaiverRecommendation'
+        meta:
+          type: object
+          properties:
+            total_available:
+              type: integer
+            generated_at:
+              type: string
+              format: date-time
+
+    RankingsResponse:
+      type: object
+      properties:
+        rankings:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              $ref: '#/components/schemas/PlayerProjection'
+        meta:
+          type: object
+          properties:
+            positions:
+              type: array
+              items:
+                type: string
+            total_players:
+              type: integer
+
+    MatchupsResponse:
+      type: object
+      properties:
+        matchups:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamMatchup'
+        meta:
+          type: object
+          properties:
+            week:
+              type: integer
+            total_games:
+              type: integer
+
+    AccuracyMetricsResponse:
+      type: object
+      properties:
+        metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccuracyMetrics'
+        summary:
+          type: object
+          properties:
+            overall_mae:
+              type: number
+            best_position:
+              type: string
+            worst_position:
+              type: string
+
+    PaginationMeta:
+      type: object
+      properties:
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+        has_more:
+          type: boolean
+
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+          example: "INVALID_WEEK"
+        message:
+          type: string
+          example: "Week must be between 1 and 18"
+        details:
+          type: object
+        timestamp:
+          type: string
+          format: date-time
+      required: [code, message]
+
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "VALIDATION_ERROR"
+            message: "Invalid request parameters"
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "RESOURCE_NOT_FOUND"
+            message: "League not found"
+
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "INTERNAL_ERROR"
+            message: "An unexpected error occurred"
+
+tags:
+  - name: System
+    description: System health and status endpoints
+  - name: Leagues
+    description: League management and configuration
+  - name: Projections
+    description: Player projection generation and retrieval
+  - name: Waivers
+    description: Waiver wire recommendations
+  - name: Rankings
+    description: Player rankings and tiers
+  - name: Matchups
+    description: Team matchup analysis
+  - name: Analytics
+    description: Accuracy tracking and analytics
+  - name: Jobs
+    description: Asynchronous job monitoring

@@ -1,0 +1,51 @@
+# Configuration for Fantasy Football Projection System
+league:
+  id: 1
+  name: "Main League"
+  type: "ppr"  # ppr, half_ppr, standard, custom
+  scoring_rules:
+    pass_yards: 0.04
+    pass_td: 4
+    rush_yards: 0.1
+    rush_td: 6
+    rec_yards: 0.1
+    rec_td: 6
+    receptions: 1.0
+    interceptions: -2
+    fumbles: -2
+  roster_slots:
+    QB: 1
+    RB: 2
+    WR: 3
+    TE: 1
+    FLEX: 1
+    DST: 1
+    K: 1
+    BENCH: 6
+
+model:
+  recency_weights: [0.4, 0.3, 0.2, 0.1]
+  variance_window: 8  # weeks
+  simulation_runs: 1000
+  matchup_influence: 0.3
+
+scheduling:
+  timezone: "America/New_York"
+  weekly_run: "0 6 * * 2"  # Tuesday 6 AM ET
+  sunday_refresh: "0 10 * * 0"  # Sunday 10 AM ET
+
+data_sources:
+  primary: "espn"
+  fallback: ["yahoo", "mock"]
+
+monitoring:
+  log_level: "INFO"
+  alert_email: "admin@ffball2025.com"
+  freshness_threshold_hours: 48
+  null_rate_threshold: 0.1
+  row_count_min_pct: 80
+
+database:
+  url: "postgresql://user:password@localhost:5432/ffball2025"
+  echo: false
+  pool_size: 5
