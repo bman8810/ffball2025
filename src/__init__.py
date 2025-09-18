@@ -1,1 +1,3 @@
-# Fantasy Football 2025 Projection System
+"""NFL Data Ingestion System"""
+
+__version__ = "1.0.0"

@@ -13,7 +13,7 @@ from dagster import (
     op,
     Config,
     OpExecutionContext,
-    DefaultSensorContext,
+    SensorEvaluationContext,
     sensor,
     RunRequest,
     SkipReason,
@@ -35,7 +35,7 @@ from .assets.projections import (
 )
 
 from .partitions import (
-    current_season_partitions,
+    nfl_weekly_partitions,
     NFLWeeklyPartitions,
     get_partition_config_for_asset
 )
@@ -73,8 +73,6 @@ class BackfillConfig(Config):
 @job(
     name="weekly_projections",
     description="Generate weekly player projections with uncertainty and waiver analysis",
-    resource_defs=development_resources,
-    partitions_def=current_season_partitions.get_partition_keys(),
     tags={"pipeline": "projections", "frequency": "weekly"}
 )
 def weekly_projections_job():
@@ -96,16 +94,13 @@ def weekly_projections_job():
     waivers = waiver_recommendations(uncertainty_proj)
 
     # Stage 5: View materialization
-    views = materialized_views(uncertainty_proj, waivers)
-
-    return views
+    materialized_views(uncertainty_proj, waivers)
 
 
 @job(
     name="data_ingestion_only",
     description="Data ingestion and validation job",
-    resource_defs=development_resources,
-    partitions_def=current_season_partitions.get_partition_keys(),
+    partitions_def=nfl_weekly_partitions,
     tags={"pipeline": "ingestion", "frequency": "daily"}
 )
 def data_ingestion_job():
@@ -120,8 +115,7 @@ def data_ingestion_job():
 @job(
     name="projections_only",
     description="Projection generation without data ingestion",
-    resource_defs=development_resources,
-    partitions_def=current_season_partitions.get_partition_keys(),
+    partitions_def=nfl_weekly_partitions,
     tags={"pipeline": "projections", "frequency": "on-demand"}
 )
 def projections_only_job():
@@ -141,7 +135,6 @@ def projections_only_job():
 @job(
     name="views_refresh",
     description="Refresh all materialized views",
-    resource_defs=development_resources,
     tags={"pipeline": "views", "frequency": "hourly"}
 )
 def views_refresh_job():
@@ -175,7 +168,6 @@ def views_refresh_job():
 @job(
     name="historical_backfill",
     description="Backfill historical projections for multiple seasons",
-    resource_defs=production_resources,
     tags={"pipeline": "backfill", "frequency": "manual"}
 )
 def historical_backfill_job():
@@ -213,7 +205,6 @@ def historical_backfill_job():
 @job(
     name="data_quality_validation",
     description="Validate data quality and projection accuracy",
-    resource_defs=development_resources,
     tags={"pipeline": "validation", "frequency": "daily"}
 )
 def data_quality_job():

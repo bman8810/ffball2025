@@ -48,16 +48,13 @@ def get_nfl_season_end(season: int) -> datetime:
 
 
 # Weekly partitions for current NFL season
-current_season = datetime.now().year
-if datetime.now().month < 6:  # If it's early in the year, likely previous season
-    current_season -= 1
+# Updated to 2025 season since we're in week 3 of 2025
+current_season = 2025
 
-nfl_weekly_partitions = WeeklyPartitionsDefinition(
-    start_date=get_nfl_season_start(current_season),
-    end_date=get_nfl_season_end(current_season),
-    timezone="America/New_York",
-    fmt="%Y-W%U"  # Format: 2024-W36
-)
+# Use static partitions with the format expected by the assets
+nfl_weekly_partitions = StaticPartitionsDefinition([
+    f"{current_season}_W{week:02d}" for week in range(1, 19)  # Weeks 1-18 for regular season
+])
 
 # Season partitions for multi-year analysis
 nfl_seasons = [str(year) for year in range(2020, current_season + 2)]

@@ -26,38 +26,26 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, Session
 from sqlalchemy.pool import QueuePool
 import logging
-import redis
+try:
+    import redis
+except ImportError:
+    redis = None
 from pathlib import Path
 
-from ...utils.database import get_engine, get_session
-from ...config import get_settings, Settings
-from ...data.models import Base
+from src.ffball2025.utils.database import get_engine, get_session
+from src.ffball2025.config.settings import get_settings, Settings
+from src.ffball2025.data.models import Base
 
 
 class DatabaseResource(ConfigurableResource):
     """Database connection resource with session management."""
 
     # Configuration fields
-    database_url: str = Field(
-        description="Database connection URL",
-        default_value=""
-    )
-    pool_size: int = Field(
-        description="Database connection pool size",
-        default_value=10
-    )
-    max_overflow: int = Field(
-        description="Maximum overflow connections",
-        default_value=20
-    )
-    pool_timeout: int = Field(
-        description="Pool timeout in seconds",
-        default_value=30
-    )
-    pool_recycle: int = Field(
-        description="Pool recycle time in seconds",
-        default_value=3600
-    )
+    database_url: str = ""
+    pool_size: int = 10
+    max_overflow: int = 20
+    pool_timeout: int = 30
+    pool_recycle: int = 3600
 
     def setup_for_execution(self, context: InitResourceContext) -> None:
         """Setup database engine and session factory."""
@@ -122,22 +110,10 @@ class ExternalAPIResource(ConfigurableResource):
     """External API clients for data fetching."""
 
     # API configuration
-    api_base_url: str = Field(
-        description="Base URL for external API",
-        default_value=""
-    )
-    api_key: str = Field(
-        description="API key for authentication",
-        default_value=""
-    )
-    rate_limit_per_minute: int = Field(
-        description="API rate limit per minute",
-        default_value=60
-    )
-    timeout_seconds: int = Field(
-        description="Request timeout in seconds",
-        default_value=30
-    )
+    api_base_url: str = ""
+    api_key: str = ""
+    rate_limit_per_minute: int = 60
+    timeout_seconds: int = 30
 
     def setup_for_execution(self, context: InitResourceContext) -> None:
         """Setup API clients."""
@@ -181,29 +157,20 @@ class ExternalAPIResource(ConfigurableResource):
 class CacheResource(ConfigurableResource):
     """Redis-based caching resource."""
 
-    redis_host: str = Field(
-        description="Redis host",
-        default_value="localhost"
-    )
-    redis_port: int = Field(
-        description="Redis port",
-        default_value=6379
-    )
-    redis_db: int = Field(
-        description="Redis database number",
-        default_value=0
-    )
-    redis_password: str = Field(
-        description="Redis password",
-        default_value=""
-    )
-    default_ttl: int = Field(
-        description="Default TTL in seconds",
-        default_value=3600
-    )
+    redis_host: str = "localhost"
+    redis_port: int = 6379
+    redis_db: int = 0
+    redis_password: str = ""
+    default_ttl: int = 3600
 
     def setup_for_execution(self, context: InitResourceContext) -> None:
         """Setup Redis connection."""
+        if redis is None:
+            context.log.warning("Redis module not available. Caching disabled.")
+            self.redis_client = None
+            self.available = False
+            return
+
         try:
             self.redis_client = redis.Redis(
                 host=self.redis_host,
@@ -274,26 +241,48 @@ class CacheResource(ConfigurableResource):
 class FileSystemResource(ConfigurableResource):
     """File system operations resource."""
 
-    base_path: str = Field(
-        description="Base path for file operations",
-        default_value="/tmp/ffball2025"
-    )
+    base_path: str = "/tmp/ffball2025"
 
     def setup_for_execution(self, context: InitResourceContext) -> None:
         """Setup file system directories."""
-        self.base_dir = Path(self.base_path)
-        self.base_dir.mkdir(parents=True, exist_ok=True)
+        base_dir = Path(self.base_path)
+        base_dir.mkdir(parents=True, exist_ok=True)
 
         # Create subdirectories
-        self.data_dir = self.base_dir / "data"
-        self.cache_dir = self.base_dir / "cache"
-        self.logs_dir = self.base_dir / "logs"
-        self.exports_dir = self.base_dir / "exports"
+        data_dir = base_dir / "data"
+        cache_dir = base_dir / "cache"
+        logs_dir = base_dir / "logs"
+        exports_dir = base_dir / "exports"
 
-        for dir_path in [self.data_dir, self.cache_dir, self.logs_dir, self.exports_dir]:
+        for dir_path in [data_dir, cache_dir, logs_dir, exports_dir]:
             dir_path.mkdir(exist_ok=True)
 
-        context.log.info(f"File system resource initialized at: {self.base_dir}")
+        context.log.info(f"File system resource initialized at: {base_dir}")
+
+    @property
+    def base_dir(self) -> Path:
+        """Get base directory path."""
+        return Path(self.base_path)
+
+    @property
+    def data_dir(self) -> Path:
+        """Get data directory path."""
+        return self.base_dir / "data"
+
+    @property
+    def cache_dir(self) -> Path:
+        """Get cache directory path."""
+        return self.base_dir / "cache"
+
+    @property
+    def logs_dir(self) -> Path:
+        """Get logs directory path."""
+        return self.base_dir / "logs"
+
+    @property
+    def exports_dir(self) -> Path:
+        """Get exports directory path."""
+        return self.base_dir / "exports"
 
     def get_data_path(self, filename: str) -> Path:
         """Get path for data file."""
@@ -338,10 +327,7 @@ class FileSystemResource(ConfigurableResource):
 class SettingsResource(ConfigurableResource):
     """Settings and configuration resource."""
 
-    config_file: str = Field(
-        description="Path to configuration file",
-        default_value="config.yaml"
-    )
+    config_file: str = "config.yaml"
 
     def setup_for_execution(self, context: InitResourceContext) -> None:
         """Load configuration settings."""
@@ -365,26 +351,14 @@ class SettingsResource(ConfigurableResource):
 class ProjectionEngineResource(ConfigurableResource):
     """Projection engine resource with configuration."""
 
-    method: str = Field(
-        description="Projection method",
-        default_value="weighted_average"
-    )
-    lookback_weeks: int = Field(
-        description="Number of weeks to look back",
-        default_value=5
-    )
-    min_games_threshold: int = Field(
-        description="Minimum games for projections",
-        default_value=3
-    )
-    uncertainty_enabled: bool = Field(
-        description="Enable uncertainty calculations",
-        default_value=True
-    )
+    method: str = "weighted_average"
+    lookback_weeks: int = 5
+    min_games_threshold: int = 3
+    uncertainty_enabled: bool = True
 
     def setup_for_execution(self, context: InitResourceContext) -> None:
         """Setup projection engine."""
-        from ...projections.engine import ProjectionEngine
+        from src.ffball2025.projections.engine import ProjectionEngine
 
         self.engine_class = ProjectionEngine
         context.log.info(f"Projection engine configured: method={self.method}, lookback={self.lookback_weeks}")
@@ -426,16 +400,16 @@ development_resources = {
 
 production_resources = {
     "database": DatabaseResource(
-        database_url=StringSource,  # From environment
+        database_url=os.getenv('DATABASE_URL', ''),
         pool_size=20,
         max_overflow=40,
         pool_timeout=60,
         pool_recycle=1800
     ),
     "cache": CacheResource(
-        redis_host=StringSource,
-        redis_port=IntSource,
-        redis_password=StringSource,
+        redis_host=os.getenv('REDIS_HOST', 'localhost'),
+        redis_port=int(os.getenv('REDIS_PORT', '6379')),
+        redis_password=os.getenv('REDIS_PASSWORD', ''),
         default_ttl=3600  # 1 hour
     ),
     "filesystem": FileSystemResource(
@@ -448,8 +422,8 @@ production_resources = {
         uncertainty_enabled=True
     ),
     "external_api": ExternalAPIResource(
-        api_base_url=StringSource,
-        api_key=StringSource,
+        api_base_url=os.getenv('EXTERNAL_API_URL', ''),
+        api_key=os.getenv('EXTERNAL_API_KEY', ''),
         rate_limit_per_minute=120
     )
 }

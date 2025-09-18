@@ -26,7 +26,7 @@ from dagster import (
 )
 
 from ..partitions import (
-    current_season_partitions,
+    nfl_weekly_partitions,
     get_partition_config_for_asset,
     NFLWeeklyPartitions,
     get_upstream_partitions
@@ -39,13 +39,13 @@ from ..resources import (
     ProjectionEngineResource
 )
 
-from ....data.models import (
+from src.ffball2025.data.models import (
     Player, Team, WeeklyStats, Projection, RunMeta, League
 )
-from ....projections.engine import ProjectionEngine
-from ....projections.scoring import ScoringEngine
-from ....analysis.waiver import WaiverEngine
-from ....views.build_views import ViewsBuilder
+from src.ffball2025.projections.engine import ProjectionEngine
+from src.ffball2025.projections.scoring import ScoringEngine
+from src.ffball2025.analysis.waiver import WaiverEngine
+from src.ffball2025.views.build_views import ViewsBuilder
 
 
 class ProjectionConfig(Config):
@@ -63,7 +63,7 @@ class ProjectionConfig(Config):
 # ============================================================================
 
 @asset(
-    partitions_def=current_season_partitions.get_partition_keys(),
+    partitions_def=nfl_weekly_partitions,
     group_name="ingestion",
     compute_kind="python"
 )
@@ -117,7 +117,7 @@ def raw_player_data(
 
 
 @asset(
-    partitions_def=current_season_partitions.get_partition_keys(),
+    partitions_def=nfl_weekly_partitions,
     group_name="ingestion",
     compute_kind="python"
 )
@@ -194,7 +194,7 @@ def raw_stats_data(
 
 
 @asset(
-    partitions_def=current_season_partitions.get_partition_keys(),
+    partitions_def=nfl_weekly_partitions,
     group_name="ingestion",
     compute_kind="python"
 )
@@ -245,7 +245,7 @@ def run_metadata(
         "players": AssetIn("raw_player_data"),
         "stats": AssetIn("raw_stats_data")
     },
-    partitions_def=current_season_partitions.get_partition_keys(),
+    partitions_def=nfl_weekly_partitions,
     group_name="features",
     compute_kind="pandas"
 )
@@ -374,7 +374,7 @@ def _calculate_trend(points_list: List[float]) -> float:
         "features": AssetIn("player_features"),
         "run_meta": AssetIn("run_metadata")
     },
-    partitions_def=current_season_partitions.get_partition_keys(),
+    partitions_def=nfl_weekly_partitions,
     group_name="projections",
     compute_kind="python"
 )
@@ -625,7 +625,7 @@ def _project_te_stats(features: Dict[str, Any], scoring_rules: Dict[str, Any]) -
         "base_proj": AssetIn("base_projections"),
         "features": AssetIn("player_features")
     },
-    partitions_def=current_season_partitions.get_partition_keys(),
+    partitions_def=nfl_weekly_partitions,
     group_name="projections",
     compute_kind="python"
 )
@@ -701,7 +701,7 @@ def uncertainty_projections(
     ins={
         "projections": AssetIn("uncertainty_projections")
     },
-    partitions_def=current_season_partitions.get_partition_keys(),
+    partitions_def=nfl_weekly_partitions,
     group_name="analysis",
     compute_kind="python"
 )
@@ -782,7 +782,7 @@ def waiver_recommendations(
         "projections": AssetIn("uncertainty_projections"),
         "waivers": AssetIn("waiver_recommendations")
     },
-    partitions_def=current_season_partitions.get_partition_keys(),
+    partitions_def=nfl_weekly_partitions,
     group_name="views",
     compute_kind="sql"
 )

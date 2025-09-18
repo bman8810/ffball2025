@@ -1,0 +1,65 @@
+# Dagster Workspace Configuration for NFL Data Ingestion System
+
+load_from:
+  - python_package:
+      package_name: "src.assets"
+      working_directory: "/Users/reedbarric/dev/ffball2025"
+
+  - python_package:
+      package_name: "src.lib"
+      working_directory: "/Users/reedbarric/dev/ffball2025"
+
+# Repository for NFL data ingestion assets
+repositories:
+  - name: "nfl_data_ingestion"
+    description: "NFL data ingestion pipeline for fantasy football analytics"
+    module_name: "src.dagster_repository"
+    attribute: "nfl_data_repository"
+
+# Global configuration
+dagster:
+  # Database configuration
+  storage:
+    sqlite:
+      base_dir: "/Users/reedbarric/dev/ffball2025/.dagster"
+
+  # Compute log storage
+  compute_logs:
+    module: "dagster.core.storage.local_compute_log_manager"
+    class: "LocalComputeLogManager"
+    config:
+      base_dir: "/Users/reedbarric/dev/ffball2025/.dagster/compute_logs"
+
+  # Event log storage
+  event_log_storage:
+    module: "dagster.core.storage.event_log"
+    class: "SqliteEventLogStorage"
+    config:
+      base_dir: "/Users/reedbarric/dev/ffball2025/.dagster"
+
+  # Run storage
+  run_storage:
+    module: "dagster.core.storage.runs"
+    class: "SqliteRunStorage"
+    config:
+      base_dir: "/Users/reedbarric/dev/ffball2025/.dagster"
+
+  # Schedule storage
+  schedule_storage:
+    module: "dagster.core.storage.schedules"
+    class: "SqliteScheduleStorage"
+    config:
+      base_dir: "/Users/reedbarric/dev/ffball2025/.dagster"
+
+# Asset catalog configuration
+asset_catalog:
+  enabled: true
+  auto_materialize: false
+
+# Sensor configuration
+sensors:
+  enabled: true
+
+# Schedule configuration
+schedules:
+  enabled: true

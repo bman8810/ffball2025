@@ -1,0 +1,684 @@
+openapi: 3.0.3
+info:
+  title: NFL Data Ingestion API
+  description: Internal API contracts for NFL data ingestion system using Dagster assets
+  version: 1.0.0
+
+paths:
+  /health:
+    get:
+      summary: Health check endpoint
+      description: Check if the data pipeline is healthy and responsive
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+        '503':
+          description: Service is unhealthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /teams:
+    get:
+      summary: Get all NFL teams
+      description: Retrieve current NFL team roster and information
+      parameters:
+        - name: season
+          in: query
+          description: NFL season year
+          required: false
+          schema:
+            type: integer
+            default: 2024
+      responses:
+        '200':
+          description: List of NFL teams
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Team'
+        '400':
+          description: Invalid season parameter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /players:
+    get:
+      summary: Get NFL players
+      description: Retrieve current NFL player roster
+      parameters:
+        - name: team_id
+          in: query
+          description: Filter by team ID
+          required: false
+          schema:
+            type: string
+        - name: position
+          in: query
+          description: Filter by player position
+          required: false
+          schema:
+            type: string
+        - name: season
+          in: query
+          description: NFL season year
+          required: false
+          schema:
+            type: integer
+            default: 2024
+      responses:
+        '200':
+          description: List of NFL players
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Player'
+
+  /games:
+    get:
+      summary: Get NFL games
+      description: Retrieve NFL game schedule and results
+      parameters:
+        - name: season
+          in: query
+          description: NFL season year
+          required: false
+          schema:
+            type: integer
+            default: 2024
+        - name: week
+          in: query
+          description: NFL week number
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 22
+        - name: team_id
+          in: query
+          description: Filter games for specific team
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of NFL games
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Game'
+
+  /stats/players/{player_id}:
+    get:
+      summary: Get player statistics
+      description: Retrieve statistics for a specific player
+      parameters:
+        - name: player_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: season
+          in: query
+          description: NFL season year
+          required: false
+          schema:
+            type: integer
+            default: 2024
+        - name: week
+          in: query
+          description: Specific week number
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Player statistics
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlayerStatistics'
+        '404':
+          description: Player not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /vegas-lines:
+    get:
+      summary: Get betting lines
+      description: Retrieve current and historical betting lines
+      parameters:
+        - name: game_id
+          in: query
+          description: Filter by specific game
+          required: false
+          schema:
+            type: string
+        - name: sportsbook
+          in: query
+          description: Filter by sportsbook
+          required: false
+          schema:
+            type: string
+        - name: line_type
+          in: query
+          description: Filter by line type
+          required: false
+          schema:
+            type: string
+            enum: [spread, total, moneyline]
+      responses:
+        '200':
+          description: List of betting lines
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VegasLine'
+
+  /injuries:
+    get:
+      summary: Get injury reports
+      description: Retrieve current player injury status
+      parameters:
+        - name: player_id
+          in: query
+          description: Filter by specific player
+          required: false
+          schema:
+            type: string
+        - name: team_id
+          in: query
+          description: Filter by team
+          required: false
+          schema:
+            type: string
+        - name: week
+          in: query
+          description: Filter by NFL week
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: List of injury reports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InjuryReport'
+
+  /refresh:
+    post:
+      summary: Trigger data refresh
+      description: Manually trigger data ingestion for specified domains
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '202':
+          description: Refresh job started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshResponse'
+        '400':
+          description: Invalid refresh request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      required:
+        - status
+        - timestamp
+        - last_refresh
+      properties:
+        status:
+          type: string
+          enum: [healthy, unhealthy]
+        timestamp:
+          type: string
+          format: date-time
+        last_refresh:
+          type: string
+          format: date-time
+        data_freshness:
+          type: object
+          properties:
+            teams:
+              type: string
+              format: date-time
+            players:
+              type: string
+              format: date-time
+            games:
+              type: string
+              format: date-time
+            stats:
+              type: string
+              format: date-time
+            vegas_lines:
+              type: string
+              format: date-time
+            injuries:
+              type: string
+              format: date-time
+
+    Team:
+      type: object
+      required:
+        - team_id
+        - full_name
+        - short_name
+        - conference
+        - division
+      properties:
+        team_id:
+          type: string
+          pattern: '^[A-Z]{2,3}$'
+          example: 'SF'
+        full_name:
+          type: string
+          example: 'San Francisco 49ers'
+        short_name:
+          type: string
+          example: '49ers'
+        conference:
+          type: string
+          enum: [AFC, NFC]
+        division:
+          type: string
+          enum: [North, South, East, West]
+        city:
+          type: string
+          example: 'San Francisco'
+        stadium:
+          type: string
+          example: "Levi's Stadium"
+        bye_week:
+          type: integer
+          minimum: 1
+          maximum: 18
+        founded_year:
+          type: integer
+        colors:
+          type: array
+          items:
+            type: string
+        logo_url:
+          type: string
+          format: uri
+
+    Player:
+      type: object
+      required:
+        - player_id
+        - full_name
+        - position
+        - team_id
+        - status
+      properties:
+        player_id:
+          type: string
+        gsis_id:
+          type: string
+        sleeper_id:
+          type: string
+        full_name:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        position:
+          type: string
+          enum: [QB, RB, WR, TE, K, DEF, OL, DL, LB, DB]
+        position_group:
+          type: string
+          enum: [QB, RB, WR, TE, K, DEF]
+        team_id:
+          type: string
+        jersey_number:
+          type: integer
+          minimum: 0
+          maximum: 99
+        height:
+          type: string
+          pattern: '^\d+-\d+$'
+          example: '6-2'
+        weight:
+          type: integer
+        age:
+          type: integer
+        years_exp:
+          type: integer
+          minimum: 0
+        college:
+          type: string
+        status:
+          type: string
+          enum: [Active, Inactive, PUP, IR, Suspended]
+        rookie_year:
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+
+    Game:
+      type: object
+      required:
+        - game_id
+        - season
+        - week
+        - game_date
+        - home_team_id
+        - away_team_id
+        - game_status
+      properties:
+        game_id:
+          type: string
+          pattern: '^\d{4}_\d{1,2}_[A-Z]{2,3}_[A-Z]{2,3}$'
+        season:
+          type: integer
+        week:
+          type: integer
+          minimum: 1
+          maximum: 22
+        game_date:
+          type: string
+          format: date
+        game_time:
+          type: string
+          format: time
+        home_team_id:
+          type: string
+        away_team_id:
+          type: string
+        stadium:
+          type: string
+        is_playoff:
+          type: boolean
+        weather_description:
+          type: string
+        temperature:
+          type: integer
+        wind_speed:
+          type: integer
+        humidity:
+          type: integer
+          minimum: 0
+          maximum: 100
+        game_status:
+          type: string
+          enum: [Scheduled, In Progress, Final, Cancelled]
+        home_score:
+          type: integer
+          minimum: 0
+        away_score:
+          type: integer
+          minimum: 0
+        winner_id:
+          type: string
+
+    PlayerStatistics:
+      type: object
+      required:
+        - stat_id
+        - player_id
+        - game_id
+        - season
+        - week
+        - position
+      properties:
+        stat_id:
+          type: string
+        player_id:
+          type: string
+        game_id:
+          type: string
+        season:
+          type: integer
+        week:
+          type: integer
+        position:
+          type: string
+        team_id:
+          type: string
+        # Passing stats
+        passing_attempts:
+          type: integer
+          minimum: 0
+        passing_completions:
+          type: integer
+          minimum: 0
+        passing_yards:
+          type: integer
+        passing_touchdowns:
+          type: integer
+          minimum: 0
+        interceptions:
+          type: integer
+          minimum: 0
+        sacks_taken:
+          type: integer
+          minimum: 0
+        sack_yards_lost:
+          type: integer
+          minimum: 0
+        # Rushing stats
+        rushing_attempts:
+          type: integer
+          minimum: 0
+        rushing_yards:
+          type: integer
+        rushing_touchdowns:
+          type: integer
+          minimum: 0
+        longest_rush:
+          type: integer
+          minimum: 0
+        # Receiving stats
+        targets:
+          type: integer
+          minimum: 0
+        receptions:
+          type: integer
+          minimum: 0
+        receiving_yards:
+          type: integer
+        receiving_touchdowns:
+          type: integer
+          minimum: 0
+        longest_reception:
+          type: integer
+          minimum: 0
+        # Fantasy points
+        fantasy_points_ppr:
+          type: number
+          format: float
+        fantasy_points_standard:
+          type: number
+          format: float
+        fantasy_points_half_ppr:
+          type: number
+          format: float
+
+    VegasLine:
+      type: object
+      required:
+        - line_id
+        - game_id
+        - sportsbook
+        - line_type
+        - timestamp
+      properties:
+        line_id:
+          type: string
+        game_id:
+          type: string
+        sportsbook:
+          type: string
+          enum: [DraftKings, FanDuel, BetMGM, Caesars, PointsBet]
+        line_type:
+          type: string
+          enum: [spread, total, moneyline]
+        home_line:
+          type: number
+          format: float
+        away_line:
+          type: number
+          format: float
+        total_points:
+          type: number
+          format: float
+          minimum: 0
+        home_odds:
+          type: integer
+        away_odds:
+          type: integer
+        over_odds:
+          type: integer
+        under_odds:
+          type: integer
+        line_movement:
+          type: number
+          format: float
+        timestamp:
+          type: string
+          format: date-time
+        is_live:
+          type: boolean
+
+    InjuryReport:
+      type: object
+      required:
+        - report_id
+        - player_id
+        - report_date
+        - practice_status
+        - game_status
+      properties:
+        report_id:
+          type: string
+        player_id:
+          type: string
+        report_date:
+          type: string
+          format: date
+        injury_type:
+          type: string
+        injury_detail:
+          type: string
+        practice_status:
+          type: string
+          enum: [Full, Limited, Did Not Participate, N/A]
+        game_status:
+          type: string
+          enum: [Probable, Questionable, Doubtful, Out, IR]
+        week:
+          type: integer
+          minimum: 1
+          maximum: 22
+        season:
+          type: integer
+        estimated_return:
+          type: string
+          format: date
+        severity:
+          type: string
+          enum: [Minor, Moderate, Major]
+        source:
+          type: string
+          enum: [NFL, Team, Sleeper, Beat Reporter]
+
+    RefreshRequest:
+      type: object
+      required:
+        - domains
+      properties:
+        domains:
+          type: array
+          items:
+            type: string
+            enum: [teams, players, games, stats, vegas_lines, injuries, weather]
+        force:
+          type: boolean
+          default: false
+          description: Force refresh even if data is still fresh
+        season:
+          type: integer
+          description: Specific season to refresh
+        week:
+          type: integer
+          description: Specific week to refresh
+
+    RefreshResponse:
+      type: object
+      required:
+        - job_id
+        - status
+        - domains
+        - started_at
+      properties:
+        job_id:
+          type: string
+        status:
+          type: string
+          enum: [queued, running, completed, failed]
+        domains:
+          type: array
+          items:
+            type: string
+        started_at:
+          type: string
+          format: date-time
+        estimated_completion:
+          type: string
+          format: date-time
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+        - message
+        - timestamp
+      properties:
+        error:
+          type: string
+          example: 'INVALID_PARAMETER'
+        message:
+          type: string
+          example: 'Invalid season parameter. Must be a valid NFL season year.'
+        timestamp:
+          type: string
+          format: date-time
+        details:
+          type: object
+          additionalProperties: true

@@ -15,27 +15,15 @@ from dagster import (
 
 # Import all components
 from .assets import projections as projection_assets
-from .jobs import (
+from .assets import simple_projections
+from .assets import real_data_assets
+from .assets import historical_data_assets
+from .jobs_simple import (
     weekly_projections_job,
     data_ingestion_job,
     projections_only_job,
     views_refresh_job,
-    historical_backfill_job,
-    data_quality_job,
-    new_data_sensor,
-    weekly_schedule_sensor,
-    failed_run_sensor,
-    get_jobs_for_environment
-)
-from .schedules import (
-    weekly_projections_schedule,
-    daily_data_ingestion_schedule,
-    views_refresh_schedule,
-    data_quality_schedule,
-    post_game_projections_schedule,
-    annual_backfill_schedule,
-    playoff_projections_schedule,
-    post_projection_validation_schedule,
+    get_jobs_for_environment,
     get_schedules_for_environment
 )
 from .resources import (
@@ -45,10 +33,11 @@ from .resources import (
     FileSystemResource,
     SettingsResource,
     ProjectionEngineResource,
-    get_resources_for_environment
+    development_resources,
+    testing_resources,
+    production_resources
 )
 from .partitions import (
-    current_season_partitions,
     nfl_weekly_partitions,
     position_partitions
 )
@@ -96,7 +85,7 @@ def get_redis_config() -> dict:
 # ============================================================================
 
 # Load all assets from modules
-all_assets = load_assets_from_modules([projection_assets])
+all_assets = load_assets_from_modules([projection_assets, simple_projections, real_data_assets, historical_data_assets])
 
 
 # ============================================================================
@@ -270,9 +259,9 @@ def get_schedules():
 # Create the main Definitions object
 defs = Definitions(
     assets=all_assets,
-    jobs=list(get_jobs().values()),
-    schedules=get_schedules(),
-    sensors=get_sensors(),
+    jobs=[weekly_projections_job, data_ingestion_job, projections_only_job, views_refresh_job],
+    schedules=get_schedules_for_environment(),
+    sensors=[],
     resources=get_resources()
 )
 
@@ -285,16 +274,10 @@ def create_dev_defs():
     """Create definitions specifically for development."""
     return Definitions(
         assets=all_assets,
-        jobs=[
-            weekly_projections_job,
-            data_ingestion_job,
-            projections_only_job,
-            views_refresh_job,
-            data_quality_job
-        ],
-        schedules=get_schedules_for_environment('development'),
-        sensors=[failed_run_sensor],
-        resources=get_resources_for_environment('development')
+        jobs=[],
+        schedules=[],
+        sensors=[],
+        resources=development_resources
     )
 
 
@@ -302,19 +285,10 @@ def create_test_defs():
     """Create definitions specifically for testing."""
     return Definitions(
         assets=all_assets,
-        jobs=[
-            weekly_projections_job.configured(
-                resource_config=get_resources_for_environment('testing'),
-                name="weekly_projections_test"
-            ),
-            data_quality_job.configured(
-                resource_config=get_resources_for_environment('testing'),
-                name="data_quality_test"
-            )
-        ],
-        schedules=[],  # No schedules in testing
-        sensors=[],    # No sensors in testing
-        resources=get_resources_for_environment('testing')
+        jobs=[],
+        schedules=[],
+        sensors=[],
+        resources=testing_resources
     )
 
 
@@ -322,14 +296,10 @@ def create_prod_defs():
     """Create definitions specifically for production."""
     return Definitions(
         assets=all_assets,
-        jobs=list(get_jobs_for_environment('production').values()),
-        schedules=get_schedules_for_environment('production'),
-        sensors=[
-            new_data_sensor,
-            weekly_schedule_sensor,
-            failed_run_sensor
-        ],
-        resources=get_resources_for_environment('production')
+        jobs=[],
+        schedules=[],
+        sensors=[],
+        resources=production_resources
     )
 
 
@@ -355,12 +325,8 @@ def get_defs_for_environment(env: str = None):
 current_env = get_environment()
 print(f"Loading Dagster definitions for environment: {current_env}")
 
-if current_env == 'production':
-    definitions = create_prod_defs()
-elif current_env == 'testing':
-    definitions = create_test_defs()
-else:
-    definitions = create_dev_defs()
+# Note: Using `defs` as the primary definitions object
+# Environment-specific definitions available via helper functions
 
 
 # ============================================================================
@@ -392,7 +358,6 @@ if os.getenv('DAGSTER_VERBOSE_CONFIG', 'false').lower() == 'true':
 # Export everything
 __all__ = [
     "defs",
-    "definitions",
     "all_assets",
     "get_defs_for_environment",
     "create_dev_defs",
