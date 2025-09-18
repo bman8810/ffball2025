@@ -1,6 +1,7 @@
 """NFL Data Python client with rate limiting and data model integration."""
 
 import logging
+import requests
 from typing import List, Optional, Dict, Any
 import pandas as pd
 from datetime import datetime
@@ -59,40 +60,66 @@ class NFLDataClient(BaseAPIClient):
         try:
             self.logger.info(f"Fetching teams data for season {season}")
 
+            # Check rate limits before making request
+            self._check_rate_limit()
+
             # Get teams data from nfl-data-py
             teams_df = self.nfl.import_team_desc()
+
+            # Handle empty data response
+            if teams_df.empty:
+                self.logger.warning("Received empty teams data from nfl-data-py")
+                return pd.DataFrame()
 
             # Convert to our Team model format
             teams_data = []
             for _, row in teams_df.iterrows():
-                # Parse division correctly (e.g., "NFC West" -> "West")
-                division_full = row.get("team_division", "")
-                division = division_full.split()[-1] if division_full else ""
+                try:
+                    # Parse division correctly (e.g., "NFC West" -> "West")
+                    division_full = row.get("team_division", "")
+                    division = division_full.split()[-1] if division_full else ""
 
-                # Parse city correctly
-                team_name_short = row.get("team_name_short", "")
-                team_nick = row.get("team_nick", "")
-                city = team_name_short.replace(team_nick, "").strip() if team_name_short and team_nick else team_name_short
+                    # Parse city correctly
+                    team_name_short = row.get("team_name_short", "")
+                    team_nick = row.get("team_nick", "")
+                    city = team_name_short.replace(team_nick, "").strip() if team_name_short and team_nick else team_name_short
 
-                team_data = {
-                    "team_id": row.get("team_abbr", ""),
-                    "full_name": row.get("team_name", ""),
-                    "short_name": row.get("team_nick", ""),
-                    "conference": row.get("team_conf", ""),
-                    "division": division,
-                    "city": city or "Unknown City",  # Ensure city is not empty
-                    "stadium": "Unknown Stadium",  # nfl-data-py doesn't have stadium info
-                    "bye_week": 10,  # Default bye week, would need separate lookup
-                }
+                    # Handle legacy team abbreviations
+                    team_abbr = row.get("team_abbr", "")
+                    team_abbr = self._normalize_team_id(team_abbr)
 
-                # Only add if we have required data
-                if team_data["team_id"] and team_data["full_name"]:
-                    teams_data.append(team_data)
+                    team_data = {
+                        "team_id": team_abbr,
+                        "full_name": row.get("team_name", ""),
+                        "short_name": row.get("team_nick", ""),
+                        "conference": row.get("team_conf", ""),
+                        "division": division,
+                        "city": city or "Unknown City",  # Ensure city is not empty
+                        "stadium": "Unknown Stadium",  # nfl-data-py doesn't have stadium info
+                        "bye_week": 10,  # Default bye week, would need separate lookup
+                    }
+
+                    # Only add if we have required data
+                    if team_data["team_id"] and team_data["full_name"]:
+                        teams_data.append(team_data)
+
+                except Exception as e:
+                    # Skip malformed row and log warning
+                    self.logger.warning(f"Skipping malformed team row: {e}")
+                    continue
 
             # Convert to Team models and then to DataFrame
+            if not teams_data:
+                self.logger.warning("No valid team data found after processing")
+                return pd.DataFrame()
+
             team_models = [Team(**team_data) for team_data in teams_data]
             return teams_to_dataframe(team_models)
 
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as e:
+            # Re-raise network errors as-is for proper handling
+            self.logger.error(f"Network error fetching teams data: {e}")
+            raise
         except Exception as e:
             self.logger.error(f"Failed to fetch teams data: {e}")
             raise APIError(f"Failed to fetch teams data: {str(e)}")
@@ -119,8 +146,16 @@ class NFLDataClient(BaseAPIClient):
 
             self.logger.info(f"Fetching players data for season {season}")
 
+            # Check rate limits before making request
+            self._check_rate_limit()
+
             # Get roster data from nfl-data-py
             roster_df = self.nfl.import_seasonal_rosters([season])
+
+            # Handle empty data response
+            if roster_df.empty:
+                self.logger.warning(f"Received empty players data for season {season}")
+                return pd.DataFrame()
 
             # Filter by team if specified
             if team_id:
@@ -133,34 +168,48 @@ class NFLDataClient(BaseAPIClient):
             # Convert to our Player model format
             players_data = []
             for _, row in roster_df.iterrows():
-                player_data = {
-                    "player_id": row.get("player_id", ""),
-                    "gsis_id": row.get("gsis_id", None),
-                    "full_name": row.get("player_name", ""),
-                    "first_name": row.get("first_name", ""),
-                    "last_name": row.get("last_name", ""),
-                    "position": row.get("position", ""),
-                    "position_group": self._get_position_group(row.get("position", "")),
-                    "team_id": row.get("team", ""),
-                    "jersey_number": row.get("jersey_number", None),
-                    "height": row.get("height", None),
-                    "weight": row.get("weight", None),
-                    "age": row.get("age", None),
-                    "years_exp": row.get("years_exp", None),
-                    "college": row.get("college", None),
-                    "status": "Active",  # Default status
-                    "rookie_year": row.get("rookie_year", None),
-                    "updated_at": datetime.now(),
-                }
+                try:
+                    player_data = {
+                        "player_id": row.get("player_id", ""),
+                        "gsis_id": row.get("gsis_id", None),
+                        "full_name": row.get("player_name", ""),
+                        "first_name": row.get("first_name", ""),
+                        "last_name": row.get("last_name", ""),
+                        "position": row.get("position", ""),
+                        "position_group": self._get_position_group(row.get("position", "")),
+                        "team_id": self._normalize_team_id(row.get("team", "")),
+                        "jersey_number": row.get("jersey_number", None),
+                        "height": row.get("height", None),
+                        "weight": row.get("weight", None),
+                        "age": row.get("age", None),
+                        "years_exp": row.get("years_exp", None),
+                        "college": row.get("college", None),
+                        "status": "Active",  # Default status
+                        "rookie_year": row.get("rookie_year", None),
+                        "updated_at": datetime.now(),
+                    }
 
-                # Only add if we have required data
-                if player_data["player_id"] and player_data["full_name"]:
-                    players_data.append(player_data)
+                    # Only add if we have required data
+                    if player_data["player_id"] and player_data["full_name"]:
+                        players_data.append(player_data)
+
+                except Exception as e:
+                    # Skip malformed row and log warning
+                    self.logger.warning(f"Skipping malformed player row: {e}")
+                    continue
 
             # Convert to Player models and then to DataFrame
+            if not players_data:
+                self.logger.warning("No valid player data found after processing")
+                return pd.DataFrame()
+
             player_models = [Player(**player_data) for player_data in players_data]
             return players_to_dataframe(player_models)
 
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as e:
+            # Re-raise network errors as-is for proper handling
+            self.logger.error(f"Network error fetching players data: {e}")
+            raise
         except Exception as e:
             self.logger.error(f"Failed to fetch players data: {e}")
             raise APIError(f"Failed to fetch players data: {str(e)}")
@@ -178,8 +227,16 @@ class NFLDataClient(BaseAPIClient):
         try:
             self.logger.info(f"Fetching schedule for season {season}, week {week}")
 
+            # Check rate limits before making request
+            self._check_rate_limit()
+
             # Get schedule data from nfl-data-py
             schedule_df = self.nfl.import_schedules([season])
+
+            # Handle empty data response
+            if schedule_df.empty:
+                self.logger.warning(f"Received empty schedule data for season {season}")
+                return pd.DataFrame()
 
             # Filter by week if specified
             if week is not None:
@@ -217,6 +274,10 @@ class NFLDataClient(BaseAPIClient):
             game_models = [Game(**game_data) for game_data in games_data]
             return games_to_dataframe(game_models)
 
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as e:
+            # Re-raise network errors as-is for proper handling
+            self.logger.error(f"Network error fetching schedule data: {e}")
+            raise
         except Exception as e:
             self.logger.error(f"Failed to fetch schedule data: {e}")
             raise APIError(f"Failed to fetch schedule data: {str(e)}")
@@ -242,12 +303,20 @@ class NFLDataClient(BaseAPIClient):
         try:
             self.logger.info(f"Fetching stats for season {season}, week {week}")
 
+            # Check rate limits before making request
+            self._check_rate_limit()
+
             # Get weekly stats from nfl-data-py
             if week is not None:
                 stats_df = self.nfl.import_weekly_data([season], columns=None)
                 stats_df = stats_df[stats_df['week'] == week]
             else:
                 stats_df = self.nfl.import_weekly_data([season], columns=None)
+
+            # Handle empty data response
+            if stats_df.empty:
+                self.logger.warning(f"Received empty stats data for season {season}, week {week}")
+                return pd.DataFrame()
 
             # Filter by player if specified
             if player_id:
@@ -303,6 +372,10 @@ class NFLDataClient(BaseAPIClient):
             stat_models = [PlayerStatistics(**stat_data) for stat_data in stats_data]
             return player_statistics_to_dataframe(stat_models)
 
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as e:
+            # Re-raise network errors as-is for proper handling
+            self.logger.error(f"Network error fetching stats data: {e}")
+            raise
         except Exception as e:
             self.logger.error(f"Failed to fetch stats data: {e}")
             raise APIError(f"Failed to fetch stats data: {str(e)}")
@@ -338,6 +411,18 @@ class NFLDataClient(BaseAPIClient):
             return "DEF"
         else:
             return "DEF"  # Default for defensive players
+
+    def _normalize_team_id(self, team_id: str) -> str:
+        """Normalize team ID to handle legacy abbreviations."""
+        # Handle legacy Los Angeles teams
+        legacy_mapping = {
+            "LA": "LAR",  # Los Angeles Rams
+            "STL": "LAR",  # St. Louis Rams -> Los Angeles Rams
+            "SD": "LAC",   # San Diego Chargers -> Los Angeles Chargers
+            "OAK": "LV",   # Oakland Raiders -> Las Vegas Raiders
+        }
+
+        return legacy_mapping.get(team_id.upper(), team_id.upper())
 
     def _determine_winner(
         self,

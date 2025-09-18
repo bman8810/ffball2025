@@ -45,16 +45,14 @@ class TestNFLDataClientErrors:
 
     def test_rate_limiting_behavior(self):
         """Test rate limiting behavior."""
-        # Mock the rate limiter
-        with patch.object(self.client.rate_limiter, 'acquire') as mock_acquire:
-            mock_acquire.return_value = True
-
+        # Mock the rate limiter check method
+        with patch.object(self.client, '_check_rate_limit') as mock_check:
             # Should call rate limiter before API call
             with patch('nfl_data_py.import_team_desc') as mock_import:
                 mock_import.return_value = pd.DataFrame()
                 self.client.get_teams(season=2024)
 
-            mock_acquire.assert_called_once()
+            mock_check.assert_called_once()
 
     def test_empty_data_response(self):
         """Test handling of empty data responses."""
@@ -78,7 +76,7 @@ class TestNFLDataClientErrors:
 
     def test_player_data_with_missing_fields(self):
         """Test handling of player data with missing required fields."""
-        with patch('nfl_data_py.import_rosters') as mock_import:
+        with patch('nfl_data_py.import_seasonal_rosters') as mock_import:
             # Simulate data missing required fields
             incomplete_data = pd.DataFrame({
                 "player_id": ["player1", "player2"],

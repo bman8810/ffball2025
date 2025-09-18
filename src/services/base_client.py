@@ -163,20 +163,24 @@ class BaseAPIClient(ABC):
             elif response.status_code == 429:
                 raise RateLimitError("Rate limit exceeded by server")
             elif response.status_code >= 400:
-                error_msg = f"API error {response.status_code}: {response.text}"
-                raise APIError(error_msg)
+                # Raise HTTPError for proper error handling by clients
+                response.raise_for_status()
 
             # Parse JSON response
             try:
                 return response.json()
             except ValueError as e:
-                # If response is not JSON, return text
-                return {"text": response.text}
+                # Re-raise JSON parsing errors for proper handling by clients
+                raise
 
         except requests.exceptions.Timeout:
             raise NetworkError(f"Request timeout after {self.timeout} seconds")
         except requests.exceptions.ConnectionError as e:
-            raise NetworkError(f"Connection error: {str(e)}")
+            # Re-raise connection errors as-is for proper handling by clients
+            raise
+        except requests.exceptions.HTTPError as e:
+            # Re-raise HTTP errors as-is for proper handling by clients
+            raise
         except requests.exceptions.RequestException as e:
             raise APIError(f"Request failed: {str(e)}")
 

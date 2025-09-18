@@ -6,13 +6,13 @@ import pandera as pa
 from datetime import datetime, date
 from typing import Dict, Any
 
-from src.models.team import teams_to_dataframe, TeamSchema
-from src.models.player import players_to_dataframe, PlayerSchema
-from src.models.game import games_to_dataframe, GameSchema
-from src.models.player_statistics import player_statistics_to_dataframe, PlayerStatisticsSchema
-from src.models.vegas_line import vegas_lines_to_dataframe, VegasLineSchema
-from src.models.injury_report import injury_reports_to_dataframe, InjuryReportSchema, Severity, PracticeStatus, GameStatus
-from src.models.weather import weather_conditions_to_dataframe, WeatherConditionSchema
+from src.models.team import teams_to_dataframe, TeamSchema, validate_teams_data
+from src.models.player import players_to_dataframe, PlayerSchema, validate_players_data
+from src.models.game import games_to_dataframe, GameSchema, validate_games_data
+from src.models.player_statistics import player_statistics_to_dataframe, PlayerStatisticsSchema, validate_player_statistics_data
+from src.models.vegas_line import vegas_lines_to_dataframe, VegasLineSchema, validate_vegas_lines_data
+from src.models.injury_report import injury_reports_to_dataframe, InjuryReportSchema, validate_injury_reports_data, Severity, PracticeStatus, GameStatus, Source
+from src.models.weather_condition import weather_conditions_to_dataframe, WeatherConditionSchema, validate_weather_conditions_data
 
 
 class TestTeamValidation:
@@ -23,22 +23,29 @@ class TestTeamValidation:
         valid_data = [
             {
                 "team_id": "KC",
-                "team_name": "Kansas City Chiefs",
+                "full_name": "Kansas City Chiefs",
+                "short_name": "Chiefs",
                 "conference": "AFC",
                 "division": "West",
-                "season": 2024
+                "city": "Kansas City",
+                "stadium": "Arrowhead Stadium",
+                "bye_week": 6,
+                "founded_year": 1960
             },
             {
                 "team_id": "BUF",
-                "team_name": "Buffalo Bills",
+                "full_name": "Buffalo Bills",
+                "short_name": "Bills",
                 "conference": "AFC",
                 "division": "East",
-                "season": 2024
+                "city": "Buffalo",
+                "stadium": "Highmark Stadium",
+                "bye_week": 12,
+                "founded_year": 1960
             }
         ]
 
-        df = teams_to_dataframe(valid_data)
-        validated_df = TeamSchema.validate(df)
+        validated_df = validate_teams_data(valid_data)
 
         assert len(validated_df) == 2
         assert all(validated_df["team_id"].isin(["KC", "BUF"]))
@@ -49,57 +56,68 @@ class TestTeamValidation:
         invalid_data = [
             {
                 "team_id": "KC",
-                "team_name": "Kansas City Chiefs",
+                "full_name": "Kansas City Chiefs",
+                "short_name": "Chiefs",
                 "conference": "INVALID",  # Invalid conference
                 "division": "West",
-                "season": 2024
+                "city": "Kansas City",
+                "stadium": "Arrowhead Stadium",
+                "bye_week": 6
             }
         ]
 
-        df = teams_to_dataframe(invalid_data)
-
-        with pytest.raises(pa.errors.SchemaError):
-            TeamSchema.validate(df)
+        with pytest.raises(ValueError):  # Pydantic validation error
+            validate_teams_data(invalid_data)
 
     def test_missing_required_team_fields(self):
         """Test validation fails with missing required fields."""
         invalid_data = [
             {
                 "team_id": "KC",
-                # Missing team_name
+                # Missing full_name (required field)
                 "conference": "AFC",
                 "division": "West",
-                "season": 2024
+                "city": "Kansas City",
+                "stadium": "Arrowhead Stadium",
+                "bye_week": 6,
+                "founded_year": 1960
             }
         ]
 
-        df = teams_to_dataframe(invalid_data)
-
-        with pytest.raises(pa.errors.SchemaError):
-            TeamSchema.validate(df)
+        with pytest.raises(ValueError):
+            validate_teams_data(invalid_data)
 
     def test_duplicate_team_ids(self):
         """Test validation fails with duplicate team IDs."""
         invalid_data = [
             {
                 "team_id": "KC",
-                "team_name": "Kansas City Chiefs",
+                "full_name": "Kansas City Chiefs",
+                "short_name": "Chiefs",
                 "conference": "AFC",
                 "division": "West",
-                "season": 2024
+                "city": "Kansas City",
+                "stadium": "Arrowhead Stadium",
+                "bye_week": 6,
+                "founded_year": 1960
             },
             {
                 "team_id": "KC",  # Duplicate team_id
-                "team_name": "Another KC Team",
+                "full_name": "Another KC Team",
+                "short_name": "Other",
                 "conference": "NFC",
                 "division": "East",
-                "season": 2024
+                "city": "Other City",
+                "stadium": "Other Stadium",
+                "bye_week": 8,
+                "founded_year": 1950
             }
         ]
 
-        df = teams_to_dataframe(invalid_data)
-
+        # Pydantic validates individual models, Pandera validates DataFrame uniqueness
+        df = validate_teams_data(invalid_data)
         with pytest.raises(pa.errors.SchemaError):
+            from src.models.team import TeamSchema
             TeamSchema.validate(df)
 
 
@@ -112,45 +130,54 @@ class TestPlayerValidation:
             {
                 "player_id": "player_123",
                 "full_name": "Patrick Mahomes",
+                "first_name": "Patrick",
+                "last_name": "Mahomes",
                 "position": "QB",
                 "position_group": "QB",
                 "team_id": "KC",
-                "season": 2024
+                "status": "Active",
+                "updated_at": datetime(2024, 9, 15, 12, 0),
+                "jersey_number": 15
             },
             {
                 "player_id": "player_456",
                 "full_name": "Travis Kelce",
+                "first_name": "Travis",
+                "last_name": "Kelce",
                 "position": "TE",
                 "position_group": "TE",
                 "team_id": "KC",
-                "season": 2024
+                "status": "Active",
+                "updated_at": datetime(2024, 9, 15, 12, 0),
+                "jersey_number": 87
             }
         ]
 
-        df = players_to_dataframe(valid_data)
-        validated_df = PlayerSchema.validate(df)
+        validated_df = validate_players_data(valid_data)
 
         assert len(validated_df) == 2
         assert all(validated_df["team_id"] == "KC")
-        assert validated_df["position_group"].tolist() == ["QB", "TE"]
+        assert set(validated_df["position"]) == {"QB", "TE"}
 
-    def test_invalid_position_group(self):
-        """Test validation fails with invalid position group."""
+    def test_invalid_position(self):
+        """Test validation fails with invalid position."""
         invalid_data = [
             {
                 "player_id": "player_123",
                 "full_name": "Test Player",
-                "position": "QB",
-                "position_group": "INVALID",  # Invalid position group
+                "first_name": "Test",
+                "last_name": "Player",
+                "position": "INVALID",  # Invalid position
+                "position_group": "QB",
                 "team_id": "KC",
-                "season": 2024
+                "status": "Active",
+                "updated_at": datetime(2024, 9, 15, 12, 0),
+                "jersey_number": 99
             }
         ]
 
-        df = players_to_dataframe(invalid_data)
-
-        with pytest.raises(pa.errors.SchemaError):
-            PlayerSchema.validate(df)
+        with pytest.raises(ValueError):
+            validate_players_data(invalid_data)
 
     def test_duplicate_player_ids(self):
         """Test validation fails with duplicate player IDs."""
@@ -158,23 +185,31 @@ class TestPlayerValidation:
             {
                 "player_id": "player_123",
                 "full_name": "Player One",
+                "first_name": "Player",
+                "last_name": "One",
                 "position": "QB",
                 "position_group": "QB",
                 "team_id": "KC",
-                "season": 2024
+                "status": "Active",
+                "updated_at": datetime(2024, 9, 15, 12, 0),
+                "jersey_number": 15
             },
             {
                 "player_id": "player_123",  # Duplicate player_id
                 "full_name": "Player Two",
+                "first_name": "Player",
+                "last_name": "Two",
                 "position": "RB",
                 "position_group": "RB",
                 "team_id": "BUF",
-                "season": 2024
+                "status": "Active",
+                "updated_at": datetime(2024, 9, 15, 12, 0),
+                "jersey_number": 24
             }
         ]
 
-        df = players_to_dataframe(invalid_data)
-
+        # Pydantic validates individual models, Pandera validates DataFrame uniqueness
+        df = validate_players_data(invalid_data)
         with pytest.raises(pa.errors.SchemaError):
             PlayerSchema.validate(df)
 
@@ -186,17 +221,18 @@ class TestGameValidation:
         """Test validation of valid game data."""
         valid_data = [
             {
-                "game_id": "game_123",
+                "game_id": "2024_1_BUF_KC",
+                "season": 2024,
+                "week": 1,
+                "game_date": date(2024, 9, 15),
                 "home_team_id": "KC",
                 "away_team_id": "BUF",
-                "game_date": datetime(2024, 9, 15, 13, 0),
-                "week": 1,
-                "season": 2024
+                "game_status": "Scheduled",
+                "stadium": "Arrowhead Stadium"
             }
         ]
 
-        df = games_to_dataframe(valid_data)
-        validated_df = GameSchema.validate(df)
+        validated_df = validate_games_data(valid_data)
 
         assert len(validated_df) == 1
         assert validated_df.iloc[0]["home_team_id"] == "KC"
@@ -207,37 +243,37 @@ class TestGameValidation:
         """Test validation fails when team plays itself."""
         invalid_data = [
             {
-                "game_id": "game_123",
+                "game_id": "2024_1_KC_KC",
+                "season": 2024,
+                "week": 1,
+                "game_date": date(2024, 9, 15),
                 "home_team_id": "KC",
                 "away_team_id": "KC",  # Same as home_team_id
-                "game_date": datetime(2024, 9, 15, 13, 0),
-                "week": 1,
-                "season": 2024
+                "game_status": "Scheduled",
+                "stadium": "Arrowhead Stadium"
             }
         ]
 
-        df = games_to_dataframe(invalid_data)
-
-        with pytest.raises(pa.errors.SchemaError):
-            GameSchema.validate(df)
+        with pytest.raises(ValueError):
+            validate_games_data(invalid_data)
 
     def test_invalid_week(self):
         """Test validation fails with invalid week."""
         invalid_data = [
             {
-                "game_id": "game_123",
+                "game_id": "2024_25_BUF_KC",
+                "season": 2024,
+                "week": 25,  # Invalid week (>22)
+                "game_date": date(2024, 9, 15),
                 "home_team_id": "KC",
                 "away_team_id": "BUF",
-                "game_date": datetime(2024, 9, 15, 13, 0),
-                "week": 25,  # Invalid week (>18)
-                "season": 2024
+                "game_status": "Scheduled",
+                "stadium": "Arrowhead Stadium"
             }
         ]
 
-        df = games_to_dataframe(invalid_data)
-
-        with pytest.raises(pa.errors.SchemaError):
-            GameSchema.validate(df)
+        with pytest.raises(ValueError):
+            validate_games_data(invalid_data)
 
 
 class TestPlayerStatisticsValidation:
@@ -247,79 +283,69 @@ class TestPlayerStatisticsValidation:
         """Test validation of valid player statistics."""
         valid_data = [
             {
+                "stat_id": "stat_123",
                 "player_id": "player_123",
+                "game_id": "game_123",
                 "week": 1,
                 "season": 2024,
-                "fantasy_points": 25.5,
+                "position": "QB",
+                "team_id": "KC",
+                "fantasy_points_ppr": 25.5,
                 "passing_yards": 350,
                 "passing_touchdowns": 3,
                 "interceptions": 0,
                 "rushing_yards": 15,
-                "rushing_touchdowns": 0,
-                "receiving_yards": 0,
-                "receiving_touchdowns": 0,
-                "receptions": 0,
-                "targets": 0
+                "rushing_touchdowns": 0
             }
         ]
 
-        df = player_statistics_to_dataframe(valid_data)
-        validated_df = PlayerStatisticsSchema.validate(df)
+        validated_df = validate_player_statistics_data(valid_data)
 
         assert len(validated_df) == 1
-        assert validated_df.iloc[0]["fantasy_points"] == 25.5
+        assert validated_df.iloc[0]["fantasy_points_ppr"] == 25.5
         assert validated_df.iloc[0]["passing_touchdowns"] == 3
 
-    def test_negative_fantasy_points(self):
-        """Test validation allows negative fantasy points."""
-        valid_data = [
+    def test_negative_fantasy_points_rejected(self):
+        """Test validation rejects negative fantasy points."""
+        invalid_data = [
             {
+                "stat_id": "stat_456",
                 "player_id": "player_123",
+                "game_id": "game_123",
                 "week": 1,
                 "season": 2024,
-                "fantasy_points": -2.0,  # Negative is allowed
-                "passing_yards": 0,
+                "position": "QB",
+                "team_id": "KC",
+                "fantasy_points_standard": -2.0,  # Negative should be rejected
+                "passing_yards": 150,
                 "passing_touchdowns": 0,
-                "interceptions": 3,  # Lots of picks = negative points
-                "rushing_yards": 0,
-                "rushing_touchdowns": 0,
-                "receiving_yards": 0,
-                "receiving_touchdowns": 0,
-                "receptions": 0,
-                "targets": 0
+                "interceptions": 3
             }
         ]
 
-        df = player_statistics_to_dataframe(valid_data)
-        validated_df = PlayerStatisticsSchema.validate(df)
-
-        assert len(validated_df) == 1
-        assert validated_df.iloc[0]["fantasy_points"] == -2.0
+        with pytest.raises(ValueError):
+            validate_player_statistics_data(invalid_data)
 
     def test_invalid_week_stats(self):
         """Test validation fails with invalid week in stats."""
         invalid_data = [
             {
+                "stat_id": "stat_789",
                 "player_id": "player_123",
+                "game_id": "game_123",
                 "week": 0,  # Invalid week
                 "season": 2024,
-                "fantasy_points": 25.5,
+                "position": "QB",
+                "team_id": "KC",
+                "fantasy_points_ppr": 25.5,
                 "passing_yards": 350,
                 "passing_touchdowns": 3,
-                "interceptions": 0,
-                "rushing_yards": 15,
-                "rushing_touchdowns": 0,
-                "receiving_yards": 0,
-                "receiving_touchdowns": 0,
-                "receptions": 0,
-                "targets": 0
+                "interceptions": 0
             }
         ]
 
-        df = player_statistics_to_dataframe(invalid_data)
-
-        with pytest.raises(pa.errors.SchemaError):
-            PlayerStatisticsSchema.validate(df)
+        with pytest.raises(ValueError):
+            validate_player_statistics_data(invalid_data)
 
 
 class TestVegasLineValidation:
@@ -332,69 +358,61 @@ class TestVegasLineValidation:
                 "line_id": "line_123",
                 "game_id": "game_123",
                 "sportsbook": "DraftKings",
-                "market_type": "spreads",
-                "line_value": -3.5,
-                "american_odds": -110,
-                "decimal_odds": 1.91,
-                "implied_probability": 52.4,
+                "line_type": "spread",
+                "home_line": -3.5,
+                "away_line": 3.5,
+                "home_odds": -110,
+                "away_odds": -110,
                 "timestamp": datetime.now(),
-                "season": 2024,
-                "week": 1
+                "is_live": False
             }
         ]
 
-        df = vegas_lines_to_dataframe(valid_data)
-        validated_df = VegasLineSchema.validate(df)
+        validated_df = validate_vegas_lines_data(valid_data)
 
         assert len(validated_df) == 1
-        assert validated_df.iloc[0]["market_type"] == "spreads"
-        assert validated_df.iloc[0]["american_odds"] == -110
+        assert validated_df.iloc[0]["line_type"] == "spread"
+        assert validated_df.iloc[0]["home_odds"] == -110
 
-    def test_invalid_market_type(self):
-        """Test validation fails with invalid market type."""
+    def test_invalid_line_type(self):
+        """Test validation fails with invalid line type."""
         invalid_data = [
             {
                 "line_id": "line_123",
                 "game_id": "game_123",
                 "sportsbook": "DraftKings",
-                "market_type": "invalid_market",  # Invalid market type
-                "line_value": -3.5,
-                "american_odds": -110,
-                "decimal_odds": 1.91,
-                "implied_probability": 52.4,
+                "line_type": "invalid_type",  # Invalid line type
+                "home_line": -3.5,
+                "away_line": 3.5,
+                "home_odds": -110,
+                "away_odds": -110,
                 "timestamp": datetime.now(),
-                "season": 2024,
-                "week": 1
+                "is_live": False
             }
         ]
 
-        df = vegas_lines_to_dataframe(invalid_data)
+        with pytest.raises(ValueError):
+            validate_vegas_lines_data(invalid_data)
 
-        with pytest.raises(pa.errors.SchemaError):
-            VegasLineSchema.validate(df)
-
-    def test_invalid_probability_range(self):
-        """Test validation fails with invalid probability range."""
+    def test_invalid_spread_consistency(self):
+        """Test validation fails with inconsistent spread lines."""
         invalid_data = [
             {
                 "line_id": "line_123",
                 "game_id": "game_123",
                 "sportsbook": "DraftKings",
-                "market_type": "spreads",
-                "line_value": -3.5,
-                "american_odds": -110,
-                "decimal_odds": 1.91,
-                "implied_probability": 150.0,  # Invalid probability > 100
+                "line_type": "spread",
+                "home_line": -3.5,
+                "away_line": 4.0,  # Should be +3.5, not +4.0
+                "home_odds": -110,
+                "away_odds": -110,
                 "timestamp": datetime.now(),
-                "season": 2024,
-                "week": 1
+                "is_live": False
             }
         ]
 
-        df = vegas_lines_to_dataframe(invalid_data)
-
-        with pytest.raises(pa.errors.SchemaError):
-            VegasLineSchema.validate(df)
+        with pytest.raises(ValueError):
+            validate_vegas_lines_data(invalid_data)
 
 
 class TestInjuryReportValidation:
@@ -407,23 +425,22 @@ class TestInjuryReportValidation:
                 "report_id": "injury_123",
                 "player_id": "player_123",
                 "report_date": date(2024, 9, 15),
-                "injury_type": "knee",
-                "injury_detail": "sprained MCL",
+                "injury_type": "Knee",
+                "injury_detail": "Sprained MCL",
                 "practice_status": PracticeStatus.LIMITED,
                 "game_status": GameStatus.QUESTIONABLE,
                 "week": 1,
                 "season": 2024,
                 "severity": Severity.MODERATE,
-                "source": "official"
+                "source": Source.NFL
             }
         ]
 
-        df = injury_reports_to_dataframe(valid_data)
-        validated_df = InjuryReportSchema.validate(df)
+        validated_df = validate_injury_reports_data(valid_data)
 
         assert len(validated_df) == 1
-        assert validated_df.iloc[0]["severity"] == "moderate"
-        assert validated_df.iloc[0]["practice_status"] == "limited"
+        assert validated_df.iloc[0]["severity"] == "Moderate"
+        assert validated_df.iloc[0]["practice_status"] == "Limited"
 
     def test_invalid_severity(self):
         """Test validation fails with invalid severity."""
@@ -432,21 +449,19 @@ class TestInjuryReportValidation:
                 "report_id": "injury_123",
                 "player_id": "player_123",
                 "report_date": date(2024, 9, 15),
-                "injury_type": "knee",
-                "injury_detail": "sprained MCL",
+                "injury_type": "Knee",
+                "injury_detail": "Sprained MCL",
                 "practice_status": PracticeStatus.LIMITED,
                 "game_status": GameStatus.QUESTIONABLE,
                 "week": 1,
                 "season": 2024,
                 "severity": "invalid_severity",  # Invalid severity
-                "source": "official"
+                "source": Source.NFL
             }
         ]
 
-        df = injury_reports_to_dataframe(invalid_data)
-
-        with pytest.raises(pa.errors.SchemaError):
-            InjuryReportSchema.validate(df)
+        with pytest.raises(ValueError):
+            validate_injury_reports_data(invalid_data)
 
     def test_all_injury_enum_values(self):
         """Test all valid enum values for injury report."""
@@ -458,21 +473,20 @@ class TestInjuryReportValidation:
                 "report_id": f"injury_{i}",
                 "player_id": f"player_{i}",
                 "report_date": date(2024, 9, 15),
-                "injury_type": "test",
-                "injury_detail": "test injury",
+                "injury_type": "Test",
+                "injury_detail": "Test injury",
                 "practice_status": PracticeStatus.FULL,
                 "game_status": GameStatus.PROBABLE,
                 "week": 1,
                 "season": 2024,
                 "severity": severity,
-                "source": "official"
+                "source": Source.NFL
             })
 
-        df = injury_reports_to_dataframe(valid_data)
-        validated_df = InjuryReportSchema.validate(df)
+        validated_df = validate_injury_reports_data(valid_data)
 
         assert len(validated_df) == 3
-        assert set(validated_df["severity"]) == {"minor", "moderate", "major"}
+        assert set(validated_df["severity"]) == {"Minor", "Moderate", "Major"}
 
 
 class TestWeatherConditionValidation:
@@ -484,27 +498,25 @@ class TestWeatherConditionValidation:
             {
                 "weather_id": "weather_123",
                 "game_id": "game_123",
-                "stadium_location": "KC",
-                "game_time": datetime(2024, 9, 15, 13, 0),
-                "temperature_f": 72,
-                "humidity_pct": 65,
-                "wind_speed_mph": 8,
+                "temperature": 72,
+                "feels_like": 75,
+                "humidity": 65,
+                "wind_speed": 8,
                 "wind_direction": "NW",
-                "precipitation_type": "none",
+                "precipitation_type": "None",
                 "precipitation_chance": 10,
-                "visibility_miles": 10,
-                "conditions": "clear",
-                "week": 1,
-                "season": 2024
+                "visibility": 10,
+                "weather_description": "Clear skies",
+                "is_dome": False,
+                "forecast_time": datetime(2024, 9, 15, 13, 0)
             }
         ]
 
-        df = weather_conditions_to_dataframe(valid_data)
-        validated_df = WeatherConditionSchema.validate(df)
+        validated_df = validate_weather_conditions_data(valid_data)
 
         assert len(validated_df) == 1
-        assert validated_df.iloc[0]["temperature_f"] == 72
-        assert validated_df.iloc[0]["conditions"] == "clear"
+        assert validated_df.iloc[0]["temperature"] == 72
+        assert validated_df.iloc[0]["weather_description"] == "Clear skies"
 
     def test_extreme_temperature_values(self):
         """Test validation with extreme but valid temperature values."""
@@ -512,43 +524,40 @@ class TestWeatherConditionValidation:
             {
                 "weather_id": "weather_cold",
                 "game_id": "game_123",
-                "stadium_location": "GB",
-                "game_time": datetime(2024, 12, 15, 13, 0),
-                "temperature_f": -10,  # Very cold but valid
-                "humidity_pct": 80,
-                "wind_speed_mph": 25,
+                "temperature": -10,  # Very cold but valid
+                "feels_like": -15,
+                "humidity": 80,
+                "wind_speed": 25,
                 "wind_direction": "N",
-                "precipitation_type": "snow",
+                "precipitation_type": "Snow",
                 "precipitation_chance": 90,
-                "visibility_miles": 2,
-                "conditions": "snowy",
-                "week": 15,
-                "season": 2024
+                "visibility": 2,
+                "weather_description": "Heavy snow",
+                "is_dome": False,
+                "forecast_time": datetime(2024, 12, 15, 13, 0)
             },
             {
                 "weather_id": "weather_hot",
                 "game_id": "game_456",
-                "stadium_location": "MIA",
-                "game_time": datetime(2024, 9, 15, 13, 0),
-                "temperature_f": 95,  # Very hot but valid
-                "humidity_pct": 95,
-                "wind_speed_mph": 5,
+                "temperature": 95,  # Very hot but valid
+                "feels_like": 105,
+                "humidity": 95,
+                "wind_speed": 5,
                 "wind_direction": "SE",
-                "precipitation_type": "none",
+                "precipitation_type": "None",
                 "precipitation_chance": 5,
-                "visibility_miles": 10,
-                "conditions": "clear",
-                "week": 1,
-                "season": 2024
+                "visibility": 10,
+                "weather_description": "Clear and hot",
+                "is_dome": False,
+                "forecast_time": datetime(2024, 9, 15, 13, 0)
             }
         ]
 
-        df = weather_conditions_to_dataframe(valid_data)
-        validated_df = WeatherConditionSchema.validate(df)
+        validated_df = validate_weather_conditions_data(valid_data)
 
         assert len(validated_df) == 2
-        assert validated_df["temperature_f"].min() == -10
-        assert validated_df["temperature_f"].max() == 95
+        assert validated_df["temperature"].min() == -10
+        assert validated_df["temperature"].max() == 95
 
     def test_invalid_humidity_percentage(self):
         """Test validation fails with invalid humidity percentage."""
@@ -556,25 +565,22 @@ class TestWeatherConditionValidation:
             {
                 "weather_id": "weather_123",
                 "game_id": "game_123",
-                "stadium_location": "KC",
-                "game_time": datetime(2024, 9, 15, 13, 0),
-                "temperature_f": 72,
-                "humidity_pct": 150,  # Invalid humidity > 100%
-                "wind_speed_mph": 8,
+                "temperature": 72,
+                "feels_like": 75,
+                "humidity": 150,  # Invalid humidity > 100%
+                "wind_speed": 8,
                 "wind_direction": "NW",
-                "precipitation_type": "none",
+                "precipitation_type": "None",
                 "precipitation_chance": 10,
-                "visibility_miles": 10,
-                "conditions": "clear",
-                "week": 1,
-                "season": 2024
+                "visibility": 10,
+                "weather_description": "Clear skies",
+                "is_dome": False,
+                "forecast_time": datetime(2024, 9, 15, 13, 0)
             }
         ]
 
-        df = weather_conditions_to_dataframe(invalid_data)
-
-        with pytest.raises(pa.errors.SchemaError):
-            WeatherConditionSchema.validate(df)
+        with pytest.raises(ValueError):
+            validate_weather_conditions_data(invalid_data)
 
 
 class TestCrossModelValidation:
@@ -585,24 +591,20 @@ class TestCrossModelValidation:
         # This tests that our schemas are designed to be independently validatable
         stats_data = [
             {
+                "stat_id": "stat_orphan",
                 "player_id": "nonexistent_player",  # This player doesn't exist in our player data
+                "game_id": "game_123",
                 "week": 1,
                 "season": 2024,
-                "fantasy_points": 15.5,
-                "passing_yards": 0,
-                "passing_touchdowns": 0,
-                "interceptions": 0,
+                "position": "RB",
+                "team_id": "KC",
+                "fantasy_points_ppr": 15.5,
                 "rushing_yards": 75,
-                "rushing_touchdowns": 1,
-                "receiving_yards": 0,
-                "receiving_touchdowns": 0,
-                "receptions": 0,
-                "targets": 0
+                "rushing_touchdowns": 1
             }
         ]
 
-        df = player_statistics_to_dataframe(stats_data)
-        validated_df = PlayerStatisticsSchema.validate(df)
+        validated_df = validate_player_statistics_data(stats_data)
 
         # Schema validation should pass even though the player doesn't exist
         # (referential integrity is handled at a higher level)
@@ -612,33 +614,35 @@ class TestCrossModelValidation:
     def test_empty_dataframe_validation(self):
         """Test that empty DataFrames are handled correctly."""
         # Test empty team DataFrame
-        empty_teams_df = teams_to_dataframe([])
-        validated_teams = TeamSchema.validate(empty_teams_df)
+        validated_teams = validate_teams_data([])
         assert len(validated_teams) == 0
 
         # Test empty player DataFrame
-        empty_players_df = players_to_dataframe([])
-        validated_players = PlayerSchema.validate(empty_players_df)
+        validated_players = validate_players_data([])
         assert len(validated_players) == 0
 
         # Test empty stats DataFrame
-        empty_stats_df = player_statistics_to_dataframe([])
-        validated_stats = PlayerStatisticsSchema.validate(empty_stats_df)
+        validated_stats = validate_player_statistics_data([])
         assert len(validated_stats) == 0
 
     def test_schema_column_order_independence(self):
         """Test that column order doesn't affect validation."""
         # Create data with columns in different order
-        team_data = {
-            "season": [2024],
-            "division": ["West"],
-            "team_name": ["Kansas City Chiefs"],
-            "conference": ["AFC"],
-            "team_id": ["KC"]
-        }
+        team_data = [
+            {
+                "founded_year": 1960,
+                "division": "West",
+                "full_name": "Kansas City Chiefs",
+                "short_name": "Chiefs",
+                "conference": "AFC",
+                "team_id": "KC",
+                "city": "Kansas City",
+                "stadium": "Arrowhead Stadium",
+                "bye_week": 6
+            }
+        ]
 
-        df = pd.DataFrame(team_data)
-        validated_df = TeamSchema.validate(df)
+        validated_df = validate_teams_data(team_data)
 
         assert len(validated_df) == 1
         assert validated_df.iloc[0]["team_id"] == "KC"

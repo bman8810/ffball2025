@@ -1,6 +1,7 @@
 """Sleeper API client with rate limiting and injury/player data integration."""
 
 import logging
+import requests
 from typing import List, Optional, Dict, Any
 import pandas as pd
 from datetime import datetime, date
@@ -105,6 +106,10 @@ class SleeperAPIClient(BaseAPIClient):
             team_models = [Team(**team_data) for team_data in teams_data]
             return teams_to_dataframe(team_models)
 
+        except (ValueError, TypeError) as e:
+            # Re-raise validation and parsing errors as-is
+            self.logger.error(f"Validation/parsing error fetching teams data: {e}")
+            raise
         except Exception as e:
             self.logger.error(f"Failed to fetch teams data: {e}")
             raise APIError(f"Failed to fetch teams data: {str(e)}")
@@ -135,6 +140,9 @@ class SleeperAPIClient(BaseAPIClient):
                 week = self._get_current_week(season)
 
             self.logger.info(f"Fetching injuries for season {season}, week {week}")
+
+            # Check rate limits before making request
+            self._check_rate_limit()
 
             # Get players first to cross-reference injury data
             players_data = self._get_sleeper_players()
@@ -182,6 +190,14 @@ class SleeperAPIClient(BaseAPIClient):
             injury_models = [InjuryReport(**injury_data) for injury_data in injury_reports]
             return injury_reports_to_dataframe(injury_models)
 
+        except (requests.exceptions.HTTPError, requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
+            # Re-raise HTTP and network errors as-is for proper handling
+            self.logger.error(f"Network/HTTP error fetching injuries data: {e}")
+            raise
+        except (ValueError, TypeError) as e:
+            # Re-raise validation and parsing errors as-is
+            self.logger.error(f"Validation/parsing error fetching injuries data: {e}")
+            raise
         except Exception as e:
             self.logger.error(f"Failed to fetch injuries data: {e}")
             raise APIError(f"Failed to fetch injuries data: {str(e)}")
@@ -204,6 +220,9 @@ class SleeperAPIClient(BaseAPIClient):
         """
         try:
             self.logger.info("Fetching players data from Sleeper")
+
+            # Check rate limits before making request
+            self._check_rate_limit()
 
             players_data = self._get_sleeper_players()
 
@@ -261,6 +280,14 @@ class SleeperAPIClient(BaseAPIClient):
             player_models = [Player(**player_data) for player_data in players_list]
             return players_to_dataframe(player_models)
 
+        except (requests.exceptions.HTTPError, requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
+            # Re-raise HTTP and network errors as-is for proper handling
+            self.logger.error(f"Network/HTTP error fetching players data: {e}")
+            raise
+        except (ValueError, TypeError) as e:
+            # Re-raise validation and parsing errors as-is
+            self.logger.error(f"Validation/parsing error fetching players data: {e}")
+            raise
         except Exception as e:
             self.logger.error(f"Failed to fetch players data: {e}")
             raise APIError(f"Failed to fetch players data: {str(e)}")
@@ -285,6 +312,10 @@ class SleeperAPIClient(BaseAPIClient):
         """Get all players data from Sleeper."""
         try:
             return self.get("players/nfl")
+        except (requests.exceptions.HTTPError, requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
+            # Re-raise HTTP and network errors as-is for proper handling
+            self.logger.error(f"Network/HTTP error fetching Sleeper players: {e}")
+            raise
         except Exception as e:
             self.logger.error(f"Failed to fetch Sleeper players: {e}")
             raise APIError(f"Failed to fetch Sleeper players: {str(e)}")

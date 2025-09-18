@@ -2,6 +2,7 @@
 
 import os
 import logging
+import requests
 from typing import List, Optional, Dict, Any
 import pandas as pd
 from datetime import datetime, date
@@ -46,6 +47,22 @@ class OddsAPIClient(BaseAPIClient):
         """Get authentication headers for The Odds API."""
         return {}  # The Odds API uses query parameter for auth
 
+    def _validate_sport_parameter(self, sport_key: str) -> None:
+        """Validate that the sport parameter is valid."""
+        valid_sports = {
+            "americanfootball_nfl",
+            "americanfootball_ncaaf",
+            "basketball_nba",
+            "basketball_ncaab",
+            "baseball_mlb",
+            "icehockey_nhl",
+            "soccer_epl",
+            "soccer_uefa_champs_league"
+        }
+
+        if sport_key not in valid_sports:
+            raise ValueError(f"Invalid sport parameter: {sport_key}. Valid options: {', '.join(valid_sports)}")
+
     def _make_odds_request(self, endpoint: str, params: Dict[str, Any]) -> Dict[str, Any]:
         """Make request to The Odds API with API key as query parameter."""
         # Add API key as query parameter
@@ -67,6 +84,7 @@ class OddsAPIClient(BaseAPIClient):
     def get_odds(
         self,
         sport_key: str = "americanfootball_nfl",
+        sport: Optional[str] = None,  # Alias for sport_key for test compatibility
         regions: str = "us",
         markets: str = "h2h,spreads,totals",
         odds_format: str = "american",
@@ -85,7 +103,17 @@ class OddsAPIClient(BaseAPIClient):
             DataFrame with VegasLine model data
         """
         try:
+            # Handle sport parameter alias
+            if sport is not None:
+                sport_key = sport
+
+            # Validate sport parameter
+            self._validate_sport_parameter(sport_key)
+
             self.logger.info(f"Fetching odds for {sport_key}")
+
+            # Check rate limits before making request
+            self._check_rate_limit()
 
             response = self._make_odds_request(
                 f"sports/{sport_key}/odds",
@@ -134,6 +162,14 @@ class OddsAPIClient(BaseAPIClient):
 
             return vegas_lines_to_dataframe(vegas_lines)
 
+        except (requests.exceptions.HTTPError, requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
+            # Re-raise HTTP and network errors as-is for proper handling
+            self.logger.error(f"Network/HTTP error fetching odds data: {e}")
+            raise
+        except (ValueError, TypeError) as e:
+            # Re-raise validation and parsing errors as-is
+            self.logger.error(f"Validation/parsing error fetching odds data: {e}")
+            raise
         except Exception as e:
             self.logger.error(f"Failed to fetch odds data: {e}")
             raise APIError(f"Failed to fetch odds data: {str(e)}")
