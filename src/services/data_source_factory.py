@@ -284,10 +284,17 @@ def get_sleeper_client() -> SleeperAPIClient:
     return DataSourceFactory.get_sleeper_api_client()
 
 
+def get_weather_client() -> NFLDataClient:
+    """Get weather data client (currently uses NFL Data Python for basic weather)."""
+    # TODO: Implement dedicated weather API client
+    return DataSourceFactory.get_nfl_data_client()
+
+
 __all__ = [
     "DataSourceFactory",
     "get_primary_data_client",
     "get_nfl_data_client",
     "get_odds_client",
     "get_sleeper_client",
+    "get_weather_client",
 ]

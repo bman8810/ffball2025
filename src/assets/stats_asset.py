@@ -241,4 +241,55 @@ def stats_validation_summary(
     return validation_results
 
 
-__all__ = ["player_statistics_asset", "stats_validation_summary"]
+@asset(
+    metadata={
+        "description": "Historical player statistics for backtesting and analysis",
+        "refresh_frequency": "daily",
+    },
+    compute_kind="historical_data",
+)
+def historical_stats_asset(context: AssetExecutionContext) -> pd.DataFrame:
+    """Fetch historical NFL player statistics for backtesting.
+
+    Returns:
+        DataFrame with historical player statistics data
+    """
+    context.log.info("Starting historical statistics ingestion")
+
+    try:
+        # Get the primary data client (failover manager)
+        client = get_primary_data_client()
+
+        # Fetch historical data for the last few seasons
+        historical_data = []
+        for season in [2022, 2023, 2024]:
+            try:
+                season_stats = client.get_stats(season=season)
+                historical_data.append(season_stats)
+                context.log.info(f"Fetched {len(season_stats)} records for season {season}")
+            except Exception as e:
+                context.log.warning(f"Failed to fetch data for season {season}: {e}")
+
+        if not historical_data:
+            context.log.warning("No historical data retrieved")
+            return pd.DataFrame()
+
+        # Combine all seasons
+        combined_df = pd.concat(historical_data, ignore_index=True)
+
+        context.add_output_metadata({
+            "total_records": len(combined_df),
+            "seasons_covered": sorted(combined_df["season"].unique()),
+            "players_covered": len(combined_df["player_id"].unique()),
+            "weeks_covered": sorted(combined_df["week"].unique()),
+        })
+
+        context.log.info(f"Successfully ingested {len(combined_df)} historical statistics records")
+        return combined_df
+
+    except Exception as e:
+        context.log.error(f"Failed to ingest historical statistics: {str(e)}")
+        raise
+
+
+__all__ = ["player_statistics_asset", "stats_validation_summary", "historical_stats_asset"]

@@ -16,8 +16,7 @@ from dagster import (
     materialize,
     materialize_to_memory,
     DagsterInstance,
-    build_asset_context,
-    AssetMaterializationPlanner
+    build_asset_context
 )
 
 from orchestration.fantasy_orchestrator.defs import (
