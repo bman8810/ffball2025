@@ -6,14 +6,15 @@ from typing import List, Optional, Dict, Any
 import pandas as pd
 from datetime import datetime
 
-from .base_client import BaseAPIClient, APIError, DataNotFoundError
+from .enhanced_base_client import EnhancedBaseAPIClient, APIError, DataNotFoundError
 from ..models.team import Team, teams_to_dataframe
 from ..models.player import Player, players_to_dataframe
 from ..models.game import Game, games_to_dataframe
 from ..models.player_statistics import PlayerStatistics, player_statistics_to_dataframe
+from ..lib.error_handling.retry_config import RetryConfig
 
 
-class NFLDataClient(BaseAPIClient):
+class NFLDataClient(EnhancedBaseAPIClient):
     """Client for NFL Data Python library with rate limiting and caching."""
 
     def __init__(self):
@@ -22,11 +23,21 @@ class NFLDataClient(BaseAPIClient):
         Note: nfl-data-py doesn't use HTTP requests but we inherit BaseAPIClient
         for consistent interface and logging.
         """
+        # NFL Data Python has local caching, allow generous limits
+        # Use optimized retry configuration for local cached data
+        retry_config = RetryConfig.for_nfl_data()
+
         # Initialize with dummy URL since nfl-data-py doesn't use HTTP
         super().__init__(
             base_url="https://nfl-data-py.local",
             rate_limit_requests=60,  # Conservative rate limit
             rate_limit_period=60,    # 1 request per second on average
+            retry_config=retry_config,
+            enable_circuit_breaker=True,
+            enable_rate_limiting=True,
+            enable_health_monitoring=True,
+            enable_error_tracking=True,
+            validate_responses=True,
         )
 
         # Import nfl_data_py here to handle missing dependency gracefully
@@ -61,7 +72,7 @@ class NFLDataClient(BaseAPIClient):
             self.logger.info(f"Fetching teams data for season {season}")
 
             # Check rate limits before making request
-            self._check_rate_limit()
+            self._check_legacy_rate_limit()
 
             # Get teams data from nfl-data-py
             teams_df = self.nfl.import_team_desc()
@@ -147,7 +158,7 @@ class NFLDataClient(BaseAPIClient):
             self.logger.info(f"Fetching players data for season {season}")
 
             # Check rate limits before making request
-            self._check_rate_limit()
+            self._check_legacy_rate_limit()
 
             # Get roster data from nfl-data-py
             roster_df = self.nfl.import_seasonal_rosters([season])
@@ -228,7 +239,7 @@ class NFLDataClient(BaseAPIClient):
             self.logger.info(f"Fetching schedule for season {season}, week {week}")
 
             # Check rate limits before making request
-            self._check_rate_limit()
+            self._check_legacy_rate_limit()
 
             # Get schedule data from nfl-data-py
             schedule_df = self.nfl.import_schedules([season])
@@ -304,7 +315,7 @@ class NFLDataClient(BaseAPIClient):
             self.logger.info(f"Fetching stats for season {season}, week {week}")
 
             # Check rate limits before making request
-            self._check_rate_limit()
+            self._check_legacy_rate_limit()
 
             # Get weekly stats from nfl-data-py
             if week is not None:

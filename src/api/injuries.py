@@ -8,7 +8,7 @@ from typing import List, Optional
 from datetime import date
 from fastapi import HTTPException
 
-from src.models.injury import InjuryReport
+from src.models.injury_report import InjuryReport
 
 
 def get_injuries(

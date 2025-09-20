@@ -7,35 +7,48 @@ from typing import List, Optional, Dict, Any
 import pandas as pd
 from datetime import datetime, date
 
-from .base_client import BaseAPIClient, APIError, DataNotFoundError
+from .enhanced_base_client import EnhancedBaseAPIClient, APIError, DataNotFoundError
 from ..models.vegas_line import VegasLine, vegas_lines_to_dataframe, Sportsbook, LineType
+from ..lib.error_handling.retry_config import RetryConfig
 
 
-class OddsAPIClient(BaseAPIClient):
+class OddsAPIClient(EnhancedBaseAPIClient):
     """Client for The Odds API with rate limiting."""
 
-    def __init__(self, api_key: Optional[str] = None):
+    def __init__(self, api_key: Optional[str] = None, allow_missing_key: bool = False):
         """Initialize Odds API client.
 
         Args:
             api_key: The Odds API key (gets from environment if not provided)
+            allow_missing_key: If True, allows initialization without an API key (for testing)
         """
         if api_key is None:
             api_key = os.getenv("THE_ODDS_API_KEY")
 
-        if not api_key:
+        if not api_key and not allow_missing_key:
             raise APIError(
                 "The Odds API key not found. Set THE_ODDS_API_KEY environment variable "
                 "or pass api_key parameter."
             )
 
+        self._api_key_available = bool(api_key)
+
         # The Odds API has a 500 requests/month limit on free tier
+        # Use conservative retry configuration due to low quota
+        retry_config = RetryConfig.for_odds_api()
+
         super().__init__(
             base_url="https://api.the-odds-api.com/v4",
             api_key=api_key,
             rate_limit_requests=500,   # 500 requests per month
             rate_limit_period=2629746,  # 30.44 days in seconds (average month)
             timeout=30,
+            retry_config=retry_config,
+            enable_circuit_breaker=True,
+            enable_rate_limiting=True,
+            enable_health_monitoring=True,
+            enable_error_tracking=True,
+            validate_responses=True,
         )
 
         # Override auth headers for The Odds API
@@ -69,7 +82,8 @@ class OddsAPIClient(BaseAPIClient):
         params = params or {}
         params["apiKey"] = self.api_key
 
-        return self.get(endpoint, params=params)
+        # Use _make_request_with_retry for robust error handling
+        return self._make_request_with_retry("GET", endpoint, params=params, validate_response=False)
 
     def health_check(self) -> bool:
         """Check if The Odds API is accessible."""
@@ -112,8 +126,7 @@ class OddsAPIClient(BaseAPIClient):
 
             self.logger.info(f"Fetching odds for {sport_key}")
 
-            # Check rate limits before making request
-            self._check_rate_limit()
+            # Rate limiting and circuit breaker checks are handled automatically by EnhancedBaseAPIClient
 
             response = self._make_odds_request(
                 f"sports/{sport_key}/odds",

@@ -1,7 +1,7 @@
 """Weekly schedule Dagster asset with game data."""
 
 import pandas as pd
-from dagster import asset, AssetExecutionContext, MetadataValue, WeeklyPartitionsDefinition
+from dagster import asset, AssetExecutionContext, MetadataValue, WeeklyPartitionsDefinition, TableRecord
 from datetime import datetime
 from typing import Dict, Any
 
@@ -80,10 +80,11 @@ def weekly_schedule_asset(context: AssetExecutionContext, nfl_teams_asset: pd.Da
             "data_source": "NFL Data Python",
             "schema_validation": "GameSchema (Pandera)",
             "games_by_day": MetadataValue.table([
-                [day, count] for day, count in games_by_day.items()
+                TableRecord({"Day": day, "Games": count})
+                for day, count in games_by_day.items()
             ]),
             "team_matchups": MetadataValue.table([
-                [f"{row['away_team_id']} @ {row['home_team_id']}", row["game_date"].strftime("%Y-%m-%d %H:%M")]
+                TableRecord({"Matchup": f"{row['away_team_id']} @ {row['home_team_id']}", "Date": row["game_date"].strftime("%Y-%m-%d %H:%M")})
                 for _, row in schedule_df.head(10).iterrows()
             ]),
         })
@@ -208,10 +209,11 @@ def schedule_validation_summary(
         "teams_playing": f"{len(teams_playing)}/{total_teams}",
         "bye_week_teams": len(teams_on_bye),
         "game_distribution": MetadataValue.table([
-            [day, count] for day, count in game_days.items()
+            TableRecord({"Day": day, "Games": count})
+            for day, count in game_days.items()
         ]),
         "data_quality_checks": MetadataValue.table([
-            [check, "✓" if result else "✗"]
+            TableRecord({"Check": check, "Status": "✓" if result else "✗"})
             for check, result in validation_results["data_quality"].items()
         ]),
     })

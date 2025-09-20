@@ -3,16 +3,37 @@
 import time
 import logging
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Optional, Type
+from typing import Any, Dict, Optional, Type, Union
 from datetime import datetime, timedelta
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+from ..lib.error_handling.retry_config import RetryConfig
+
 
 class APIError(Exception):
-    """Base exception for API errors."""
-    pass
+    """Base exception for API errors.
+
+    Enhanced with error context and circuit breaker integration.
+    """
+
+    def __init__(self, message: str, status_code: Optional[int] = None,
+                 response_data: Optional[Dict[str, Any]] = None,
+                 retry_attempt: Optional[int] = None):
+        """Initialize API error with enhanced context.
+
+        Args:
+            message: Error message
+            status_code: HTTP status code if applicable
+            response_data: Response data if available
+            retry_attempt: Which retry attempt this error occurred on
+        """
+        super().__init__(message)
+        self.status_code = status_code
+        self.response_data = response_data
+        self.retry_attempt = retry_attempt
+        self.timestamp = datetime.utcnow()
 
 
 class RateLimitError(APIError):
@@ -30,6 +51,27 @@ class NetworkError(APIError):
     pass
 
 
+
+
+class AuthenticationError(APIError):
+    """Raised when authentication fails."""
+    pass
+
+
+class ValidationError(APIError):
+    """Raised when response validation fails."""
+
+    def __init__(self, message: str, validation_errors: Optional[Dict[str, Any]] = None):
+        """Initialize validation error.
+
+        Args:
+            message: Error message
+            validation_errors: Dictionary of validation errors
+        """
+        super().__init__(message)
+        self.validation_errors = validation_errors or {}
+
+
 class BaseAPIClient(ABC):
     """Base class for all API clients with common functionality."""
 
@@ -41,6 +83,7 @@ class BaseAPIClient(ABC):
         rate_limit_period: int = 3600,  # 1 hour
         timeout: int = 30,
         max_retries: int = 3,
+        retry_config: Optional[RetryConfig] = None,
     ):
         """Initialize base API client.
 
@@ -51,6 +94,7 @@ class BaseAPIClient(ABC):
             rate_limit_period: Time period in seconds for rate limiting
             timeout: Request timeout in seconds
             max_retries: Maximum number of retries for failed requests
+            retry_config: Custom retry configuration (defaults to RetryConfig())
         """
         self.base_url = base_url.rstrip('/')
         self.api_key = api_key
@@ -73,6 +117,9 @@ class BaseAPIClient(ABC):
         adapter = HTTPAdapter(max_retries=retry_strategy)
         self.session.mount("http://", adapter)
         self.session.mount("https://", adapter)
+
+        # Enhanced retry configuration
+        self.retry_config = retry_config or RetryConfig()
 
         # Set default headers
         self.session.headers.update({
@@ -159,9 +206,9 @@ class BaseAPIClient(ABC):
 
             # Handle different response codes
             if response.status_code == 404:
-                raise DataNotFoundError(f"Resource not found: {url}")
+                raise DataNotFoundError(f"Resource not found: {url}", status_code=404)
             elif response.status_code == 429:
-                raise RateLimitError("Rate limit exceeded by server")
+                raise RateLimitError("Rate limit exceeded by server", status_code=429)
             elif response.status_code >= 400:
                 # Raise HTTPError for proper error handling by clients
                 response.raise_for_status()
@@ -183,6 +230,73 @@ class BaseAPIClient(ABC):
             raise
         except requests.exceptions.RequestException as e:
             raise APIError(f"Request failed: {str(e)}")
+
+    def _make_request_with_retry(
+        self,
+        method: str,
+        endpoint: str,
+        params: Optional[Dict[str, Any]] = None,
+        data: Optional[Dict[str, Any]] = None,
+        json: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Make HTTP request with exponential backoff retry logic.
+
+        Args:
+            method: HTTP method (GET, POST, etc.)
+            endpoint: API endpoint (will be appended to base_url)
+            params: Query parameters
+            data: Form data
+            json: JSON data
+
+        Returns:
+            Response data as dictionary
+
+        Raises:
+            Various API errors after all retry attempts are exhausted
+        """
+        last_exception = None
+
+        for attempt in range(self.retry_config.max_attempts):
+            try:
+                return self._make_request(method, endpoint, params, data, json)
+
+            except Exception as e:
+                last_exception = e
+
+                # Check if this exception type should trigger retry
+                should_retry_exception = self.retry_config.should_retry_exception(e)
+
+                # Check if this is an HTTP error with retryable status
+                should_retry_status = False
+                if hasattr(e, 'response') and hasattr(e.response, 'status_code'):
+                    should_retry_status = self.retry_config.should_retry_status(e.response.status_code)
+                elif isinstance(e, requests.HTTPError) and hasattr(e, 'response') and e.response is not None:
+                    should_retry_status = self.retry_config.should_retry_status(e.response.status_code)
+                elif isinstance(e, APIError) and hasattr(e, 'status_code') and e.status_code is not None:
+                    should_retry_status = self.retry_config.should_retry_status(e.status_code)
+
+                # Don't retry on last attempt or non-retryable errors
+                if (attempt == self.retry_config.max_attempts - 1 or
+                    (not should_retry_exception and not should_retry_status)):
+                    # Add retry context to exception if it's an APIError
+                    if isinstance(e, APIError):
+                        e.retry_attempt = attempt + 1
+                    raise e
+
+                # Calculate and apply delay before next attempt
+                if attempt < self.retry_config.max_attempts - 1:
+                    self.retry_config.sleep_with_delay(attempt)
+
+                    self.logger.warning(
+                        f"Request failed (attempt {attempt + 1}/{self.retry_config.max_attempts}): {str(e)}. "
+                        f"Retrying in {self.retry_config.calculate_delay(attempt):.2f}s"
+                    )
+
+        # This should never be reached, but just in case
+        if last_exception:
+            raise last_exception
+        else:
+            raise APIError("All retry attempts failed with no exception captured")
 
     def get(self, endpoint: str, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """Make GET request."""
@@ -226,5 +340,8 @@ __all__ = [
     "APIError",
     "RateLimitError",
     "DataNotFoundError",
-    "NetworkError"
+    "NetworkError",
+    "CircuitBreakerError",
+    "AuthenticationError",
+    "ValidationError"
 ]

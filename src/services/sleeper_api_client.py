@@ -6,13 +6,14 @@ from typing import List, Optional, Dict, Any
 import pandas as pd
 from datetime import datetime, date
 
-from .base_client import BaseAPIClient, APIError, DataNotFoundError
+from .enhanced_base_client import EnhancedBaseAPIClient, APIError, DataNotFoundError
 from ..models.injury_report import InjuryReport, injury_reports_to_dataframe, PracticeStatus, GameStatus, Severity, Source
 from ..models.player import Player, players_to_dataframe
 from ..models.team import Team, teams_to_dataframe
+from ..lib.error_handling.retry_config import RetryConfig
 
 
-class SleeperAPIClient(BaseAPIClient):
+class SleeperAPIClient(EnhancedBaseAPIClient):
     """Client for Sleeper API with rate limiting."""
 
     def __init__(self):
@@ -21,11 +22,20 @@ class SleeperAPIClient(BaseAPIClient):
         Note: Sleeper API doesn't require authentication for public endpoints.
         """
         # Sleeper API is free but we should be respectful with rate limiting
+        # Use balanced retry configuration for reliability
+        retry_config = RetryConfig.for_sleeper_api()
+
         super().__init__(
             base_url="https://api.sleeper.app/v1",
             rate_limit_requests=100,    # Conservative rate limit
             rate_limit_period=60,       # 1 minute
             timeout=30,
+            retry_config=retry_config,
+            enable_circuit_breaker=True,
+            enable_rate_limiting=True,
+            enable_health_monitoring=True,
+            enable_error_tracking=True,
+            validate_responses=True,
         )
 
     def health_check(self) -> bool:
@@ -142,7 +152,7 @@ class SleeperAPIClient(BaseAPIClient):
             self.logger.info(f"Fetching injuries for season {season}, week {week}")
 
             # Check rate limits before making request
-            self._check_rate_limit()
+            self._check_legacy_rate_limit()
 
             # Get players first to cross-reference injury data
             players_data = self._get_sleeper_players()
@@ -222,7 +232,7 @@ class SleeperAPIClient(BaseAPIClient):
             self.logger.info("Fetching players data from Sleeper")
 
             # Check rate limits before making request
-            self._check_rate_limit()
+            self._check_legacy_rate_limit()
 
             players_data = self._get_sleeper_players()
 

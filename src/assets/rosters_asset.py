@@ -1,7 +1,7 @@
 """Current rosters Dagster asset depending on teams asset."""
 
 import pandas as pd
-from dagster import asset, AssetExecutionContext, MetadataValue
+from dagster import asset, AssetExecutionContext, MetadataValue, TableRecord
 from typing import Dict, Any
 
 from ..services.data_source_factory import get_primary_data_client
@@ -69,10 +69,17 @@ def current_rosters_asset(context: AssetExecutionContext, nfl_teams_asset: pd.Da
             "data_source": "NFL Data Python (primary) with Sleeper API (failover)",
             "schema_validation": "PlayerSchema (Pandera)",
             "players_by_position_group": MetadataValue.table([
-                [pos_group, len(players_df[players_df["position_group"] == pos_group])]
+                TableRecord({"Position Group": pos_group, "Count": len(players_df[players_df["position_group"] == pos_group])})
                 for pos_group in ["QB", "RB", "WR", "TE", "K", "DEF"]
             ]),
-            "roster_summary": MetadataValue.table(roster_stats[:10]),  # Show first 10 teams
+            "roster_summary": MetadataValue.table([
+                TableRecord({
+                    "Team": stats[0], "Total": stats[1], "QB": stats[2],
+                    "RB": stats[3], "WR": stats[4], "TE": stats[5],
+                    "K": stats[6], "DEF": stats[7]
+                })
+                for stats in roster_stats[:10]
+            ]),  # Show first 10 teams
         })
 
         # Data quality checks
@@ -172,11 +179,11 @@ def roster_validation_summary(
         "team_coverage": f"{validation_results['team_coverage_percentage']:.1f}%",
         "teams_with_players": f"{teams_with_players}/{total_teams}",
         "position_distribution": MetadataValue.table([
-            [pos_group, count]
+            TableRecord({"Position Group": pos_group, "Count": count})
             for pos_group, count in position_counts.items()
         ]),
         "data_quality_checks": MetadataValue.table([
-            [check, "✓" if result else "✗"]
+            TableRecord({"Check": check, "Status": "✓" if result else "✗"})
             for check, result in validation_results["data_quality"].items()
         ]),
     })

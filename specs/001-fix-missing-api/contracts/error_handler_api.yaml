@@ -1,0 +1,424 @@
+openapi: 3.0.3
+info:
+  title: Error Handler API
+  description: API contract for enhanced API client error handling methods
+  version: 1.0.0
+  contact:
+    name: NFL Fantasy Football Data Pipeline
+    email: dev@example.com
+
+paths:
+  /health/client/{client_name}:
+    get:
+      summary: Get API client health status
+      description: Retrieve current health status and metrics for a specific API client
+      operationId: getClientHealth
+      parameters:
+        - name: client_name
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [nfl_data_client, odds_api_client, sleeper_api_client]
+          description: Name of the API client
+      responses:
+        '200':
+          description: Client health status retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientHealthStatus'
+        '404':
+          description: Client not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /health/circuit-breaker/{client_name}:
+    get:
+      summary: Get circuit breaker state
+      description: Retrieve current circuit breaker state for a specific API client
+      operationId: getCircuitBreakerState
+      parameters:
+        - name: client_name
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [nfl_data_client, odds_api_client, sleeper_api_client]
+          description: Name of the API client
+      responses:
+        '200':
+          description: Circuit breaker state retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CircuitBreakerState'
+        '404':
+          description: Client not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    post:
+      summary: Force circuit breaker state change
+      description: Manually override circuit breaker state (admin operation)
+      operationId: setCircuitBreakerState
+      parameters:
+        - name: client_name
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [nfl_data_client, odds_api_client, sleeper_api_client]
+          description: Name of the API client
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                state:
+                  type: string
+                  enum: [closed, open, half_open]
+                  description: Desired circuit breaker state
+                reason:
+                  type: string
+                  description: Reason for manual state change
+              required:
+                - state
+                - reason
+      responses:
+        '200':
+          description: Circuit breaker state updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CircuitBreakerState'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /errors/events:
+    get:
+      summary: Get error events
+      description: Retrieve recent error events with filtering options
+      operationId: getErrorEvents
+      parameters:
+        - name: client_name
+          in: query
+          schema:
+            type: string
+            enum: [nfl_data_client, odds_api_client, sleeper_api_client]
+          description: Filter by client name
+        - name: severity
+          in: query
+          schema:
+            type: string
+            enum: [low, medium, high, critical]
+          description: Filter by error severity
+        - name: since
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: Get events since this timestamp
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 100
+          description: Maximum number of events to return
+      responses:
+        '200':
+          description: Error events retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ErrorEvent'
+                  total_count:
+                    type: integer
+                    description: Total number of events matching filter
+                  has_more:
+                    type: boolean
+                    description: Whether more events are available
+        '400':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /rate-limit/{client_name}:
+    get:
+      summary: Get rate limit status
+      description: Retrieve current rate limiting status for a specific API client
+      operationId: getRateLimitStatus
+      parameters:
+        - name: client_name
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [nfl_data_client, odds_api_client, sleeper_api_client]
+          description: Name of the API client
+      responses:
+        '200':
+          description: Rate limit status retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenBucketState'
+        '404':
+          description: Client not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    ClientHealthStatus:
+      type: object
+      properties:
+        client_name:
+          type: string
+          description: Name of the API client
+        status:
+          type: string
+          enum: [healthy, degraded, unhealthy]
+          description: Current health status
+        success_rate:
+          type: number
+          format: float
+          minimum: 0.0
+          maximum: 1.0
+          description: Success rate (0.0-1.0)
+        avg_response_time:
+          type: number
+          format: float
+          minimum: 0
+          description: Average response time in seconds
+        total_requests:
+          type: integer
+          minimum: 0
+          description: Total requests made
+        successful_requests:
+          type: integer
+          minimum: 0
+          description: Successful requests
+        failed_requests:
+          type: integer
+          minimum: 0
+          description: Failed requests
+        circuit_breaker_state:
+          type: string
+          enum: [closed, open, half_open]
+          description: Current circuit breaker state
+        last_success:
+          type: string
+          format: date-time
+          nullable: true
+          description: Last successful request timestamp
+        last_failure:
+          type: string
+          format: date-time
+          nullable: true
+          description: Last failed request timestamp
+        rate_limit_remaining:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: Remaining rate limit tokens
+      required:
+        - client_name
+        - status
+        - success_rate
+        - avg_response_time
+        - total_requests
+        - successful_requests
+        - failed_requests
+        - circuit_breaker_state
+
+    CircuitBreakerState:
+      type: object
+      properties:
+        client_name:
+          type: string
+          description: Name of the API client
+        state:
+          type: string
+          enum: [closed, open, half_open]
+          description: Current circuit state
+        failure_count:
+          type: integer
+          minimum: 0
+          description: Consecutive failure count
+        success_count:
+          type: integer
+          minimum: 0
+          description: Success count in half-open state
+        last_failure_time:
+          type: string
+          format: date-time
+          nullable: true
+          description: Timestamp of last failure
+        last_success_time:
+          type: string
+          format: date-time
+          nullable: true
+          description: Timestamp of last success
+        failure_threshold:
+          type: integer
+          minimum: 1
+          description: Failures before opening circuit
+        recovery_timeout:
+          type: integer
+          minimum: 1
+          description: Seconds before trying half-open
+        success_threshold:
+          type: integer
+          minimum: 1
+          description: Successes needed to close circuit
+      required:
+        - client_name
+        - state
+        - failure_count
+        - success_count
+        - failure_threshold
+        - recovery_timeout
+        - success_threshold
+
+    TokenBucketState:
+      type: object
+      properties:
+        client_name:
+          type: string
+          description: Name of the API client
+        tokens:
+          type: number
+          format: float
+          minimum: 0
+          description: Current token count
+        capacity:
+          type: number
+          format: float
+          minimum: 0
+          description: Maximum token capacity
+        rate:
+          type: number
+          format: float
+          minimum: 0
+          description: Token refill rate per second
+        last_refill:
+          type: string
+          format: date-time
+          description: Last refill timestamp
+      required:
+        - client_name
+        - tokens
+        - capacity
+        - rate
+        - last_refill
+
+    ErrorEvent:
+      type: object
+      properties:
+        event_id:
+          type: string
+          description: Unique event ID
+        client_name:
+          type: string
+          description: Name of the API client
+        error_type:
+          type: string
+          minLength: 1
+          description: Type of error
+        error_message:
+          type: string
+          description: Error message
+        error_code:
+          type: string
+          nullable: true
+          description: Specific error code
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+          description: Error severity level
+        timestamp:
+          type: string
+          format: date-time
+          description: Error timestamp
+        request_url:
+          type: string
+          nullable: true
+          description: Request URL (sanitized)
+        request_method:
+          type: string
+          nullable: true
+          description: HTTP method
+        response_status:
+          type: integer
+          nullable: true
+          description: HTTP response status
+        retry_attempt:
+          type: integer
+          minimum: 0
+          description: Retry attempt number
+        context:
+          type: object
+          description: Additional error context
+          additionalProperties: true
+      required:
+        - event_id
+        - client_name
+        - error_type
+        - error_message
+        - severity
+        - timestamp
+        - retry_attempt
+        - context
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Error type
+        message:
+          type: string
+          description: Human-readable error message
+        details:
+          type: object
+          description: Additional error details
+          additionalProperties: true
+        timestamp:
+          type: string
+          format: date-time
+          description: Error timestamp
+      required:
+        - error
+        - message
+        - timestamp
+
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+
+security:
+  - ApiKeyAuth: []

@@ -23,6 +23,7 @@ The Fantasy Football Projection System provides a REST API for accessing player 
   - [Matchups](#matchups)
   - [Accuracy](#accuracy)
   - [Jobs](#jobs)
+  - [Error Handling & Monitoring](#error-handling--monitoring)
 
 ---
 
@@ -718,6 +719,294 @@ GET /jobs/{job_id}/status
   }
 }
 ```
+
+---
+
+## Error Handling & Monitoring
+
+The system includes comprehensive error handling and monitoring endpoints for tracking API health, rate limiting compliance, and constitutional requirements.
+
+### Error Tracking
+
+#### Get Error Events
+
+Get error events with filtering options.
+
+**Request**:
+```http
+GET /errors/events?client_name=odds_api_client&severity=high&since_hours=24
+```
+
+**Parameters**:
+- `client_name` (optional): Filter by specific client name
+- `since_hours` (optional, default: 24): Hours to look back for events
+- `severity` (optional): Filter by severity level (low, medium, high, critical)
+- `category` (optional): Filter by error category
+- `resolved` (optional): Filter by resolution status
+- `limit` (optional, default: 100): Maximum number of events to return
+
+**Response**:
+```json
+{
+  "success": true,
+  "data": {
+    "events": [
+      {
+        "event_id": "error_001",
+        "timestamp": "2023-12-01T10:30:00Z",
+        "client_name": "odds_api_client",
+        "error_category": "rate_limit",
+        "severity": "high",
+        "error_type": "RateLimitExceeded",
+        "error_message": "Monthly quota of 500 requests exceeded",
+        "endpoint": "/api/odds",
+        "response_code": 429,
+        "resolved": false,
+        "retry_count": 3,
+        "circuit_breaker_state": "OPEN",
+        "rate_limit_exceeded": true
+      }
+    ],
+    "total_events": 1,
+    "stats": {
+      "total_errors": 15,
+      "critical_errors": 2,
+      "unresolved_errors": 8,
+      "error_rate": 0.12
+    }
+  }
+}
+```
+
+#### Get Error Statistics
+
+**Request**:
+```http
+GET /errors/stats?client_name=nfl_data_client&time_window_hours=24
+```
+
+**Response**:
+```json
+{
+  "success": true,
+  "data": {
+    "statistics": {
+      "total_errors": 25,
+      "critical_errors": 3,
+      "error_rate": 0.08,
+      "avg_resolution_time_minutes": 45.5
+    },
+    "error_patterns": [
+      {
+        "pattern": "timeout_errors",
+        "occurrences": 5,
+        "description": "Repeated timeout errors in nfl_data_client"
+      }
+    ],
+    "health_scores": {
+      "nfl_data_client": 0.92,
+      "odds_api_client": 0.75,
+      "sleeper_api_client": 0.88
+    }
+  }
+}
+```
+
+### Rate Limiting & Quota Management
+
+#### Get Rate Limit Status
+
+Get current rate limiting status for API clients.
+
+**Request**:
+```http
+GET /rate-limit/odds_api_client
+```
+
+**Response**:
+```json
+{
+  "success": true,
+  "data": {
+    "client_name": "odds_api_client",
+    "rate_limit": {
+      "capacity": 500,
+      "tokens_available": 150,
+      "refill_rate": 0.000193,
+      "can_make_request": true,
+      "time_to_full_capacity": 1814400.0
+    },
+    "usage": {
+      "tokens_consumed_total": 350,
+      "usage_percentage": 70.0,
+      "average_tokens_per_request": 1.0
+    },
+    "constitutional_compliance": {
+      "within_quota": true,
+      "quota_type": "500 requests per month (The Odds API free tier)"
+    }
+  }
+}
+```
+
+#### Get Quota Projections
+
+Get quota usage projections to prevent constitutional violations.
+
+**Request**:
+```http
+GET /rate-limit/odds_api_client/projections?days_ahead=30
+```
+
+**Response**:
+```json
+{
+  "success": true,
+  "data": {
+    "projection_period": "30 days",
+    "current_status": {
+      "usage_percentage": 70.0
+    },
+    "projections": {
+      "will_exceed_quota": false,
+      "days_until_quota_exceeded": null
+    },
+    "recommendations": [
+      "✅ Current usage is within sustainable limits",
+      "Monitor usage carefully due to low monthly quota"
+    ]
+  }
+}
+```
+
+### Health Monitoring
+
+#### Get System Health Summary
+
+**Request**:
+```http
+GET /health/system/summary
+```
+
+**Response**:
+```json
+{
+  "success": true,
+  "data": {
+    "overall_health": "good",
+    "system_health_score": 0.87,
+    "constitutional_compliance_rate": 0.95,
+    "clients": {
+      "total": 3,
+      "healthy": 2,
+      "degraded": 1,
+      "critical": 0
+    },
+    "circuit_breakers": {
+      "closed": 2,
+      "open": 1,
+      "half_open": 0
+    },
+    "performance": {
+      "avg_response_time": 185.3,
+      "success_rate": 0.94,
+      "timeout_violations": 0
+    }
+  }
+}
+```
+
+#### Get Client Health Status
+
+**Request**:
+```http
+GET /health/client/nfl_data_client
+```
+
+**Response**:
+```json
+{
+  "success": true,
+  "data": {
+    "client_name": "nfl_data_client",
+    "status": "excellent",
+    "health_score": 0.95,
+    "success_rate": 0.98,
+    "avg_response_time": 125.5,
+    "total_requests": 1250,
+    "uptime_percentage": 99.2,
+    "within_timeout_limits": true,
+    "is_performing_well": true
+  }
+}
+```
+
+### Constitutional Compliance
+
+#### Get Timeout Compliance Report
+
+**Request**:
+```http
+GET /compliance/timeout
+```
+
+**Response**:
+```json
+{
+  "success": true,
+  "data": {
+    "overall_compliance": "excellent",
+    "compliance_rate": 1.0,
+    "timeout_violations": 0,
+    "constitutional_limit_seconds": 30,
+    "clients": [
+      {
+        "client_name": "nfl_data_client",
+        "avg_response_time": 125.5,
+        "max_response_time": 2500.0,
+        "compliant": true,
+        "violation_count": 0
+      }
+    ]
+  }
+}
+```
+
+### Error Categories & Severity Levels
+
+**Error Categories**:
+- `network`: Network connectivity issues
+- `timeout`: Request timeout errors (including constitutional violations)
+- `authentication`: API key or authentication failures
+- `rate_limit`: Rate limiting and quota exceeded errors
+- `validation`: Data validation and schema errors
+- `server_error`: 5xx HTTP errors from API providers
+- `client_error`: 4xx HTTP errors
+- `circuit_breaker`: Circuit breaker state errors
+- `unknown`: Uncategorized errors
+
+**Severity Levels**:
+- `critical`: System-breaking errors requiring immediate attention
+- `high`: Significant errors affecting functionality
+- `medium`: Moderate errors with potential impact
+- `low`: Minor errors with minimal impact
+
+**Health Status Levels**:
+- `excellent`: >95% success rate, <1s avg response time
+- `good`: >90% success rate, <5s avg response time
+- `fair`: >75% success rate, <15s avg response time
+- `poor`: >50% success rate, <30s avg response time
+- `critical`: ≤50% success rate or ≥30s avg response time
+
+### Constitutional Requirements
+
+The system enforces these constitutional requirements:
+
+1. **30-Second Timeout Limit**: All API responses must complete within 30 seconds
+2. **Quota Compliance**: Must respect API provider rate limits (500/month for Odds API)
+3. **Error Resilience**: System must handle errors gracefully with circuit breakers
+4. **Data Quality**: All responses must be validated with Pydantic models
+5. **Multi-Source Strategy**: Support failover between multiple data sources
 
 ---
 

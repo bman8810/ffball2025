@@ -7,7 +7,7 @@ This module provides REST API endpoints for NFL player statistics data.
 from typing import List, Optional
 from fastapi import HTTPException
 
-from src.models.player_stats import PlayerStats
+from src.models.player_statistics import PlayerStatistics as PlayerStats
 
 
 def get_player_stats(

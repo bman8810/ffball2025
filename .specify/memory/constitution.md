@@ -1,50 +1,84 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+# Fantasy Football 2025 Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Dagster-First Orchestration
+Every data pipeline operation must be implemented as Dagster assets with proper dependency management; Assets must be partitioned by week where applicable; All data processing must be materialized through Dagster to ensure audit trails and lineage tracking; No direct script execution for production data workflows
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+### II. Data Quality Validation
+All incoming data must pass Pydantic model validation; Pandera schema validation required for DataFrame operations; Data quality checks must be implemented as Dagster assets with clear SLA monitoring; Implement circuit breaker patterns for API failures with exponential backoff
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+### III. Test-First Development (NON-NEGOTIABLE)
+TDD mandatory: Contract tests written → Integration tests → Unit tests → Implementation; All tests must use real dependencies (actual DuckDB, live API endpoints in test environment); Red-Green-Refactor cycle strictly enforced; Test import errors are blocking issues that must be resolved immediately
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+### IV. Multi-Source Data Strategy
+Primary data sources must have defined backup sources with automatic failover; API rate limits must be respected with proper caching strategies; Data source factory pattern required for all external integrations; Priority-based failover: Primary → Backup → Manual intervention
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+### V. Parquet-First Storage
+All data persistence must use Parquet format with proper partitioning schemes; Implement season/week/position partitioning for optimal query performance; Excel exports supported for analysis but Parquet remains source of truth; DuckDB for analytics queries with proper indexing
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+## Technical Constraints
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+### API Rate Limits & Caching
+- The Odds API: 500 requests/month limit - implement aggressive caching and request batching
+- nfl-data-py: Use built-in caching mechanisms, respect GitHub rate limits for data updates
+- Sleeper API: No documented limits but implement respectful polling for injury updates
+- All API clients must implement exponential backoff and circuit breaker patterns
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+### Performance Standards
+- Dagster asset materialization must complete within 30 minutes for weekly data updates
+- API response times should not exceed 5 seconds for cached data, 30 seconds for fresh data
+- Data quality validation must run within 5 minutes of asset materialization
+- Query response times on DuckDB analytics must be under 2 seconds for typical dashboard queries
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+### Security Requirements
+- No API keys in code - use environment variables and .env files only
+- All database connections use connection pooling with proper credential management
+- API clients must validate SSL certificates and use HTTPS only
+- Log sanitization required - no sensitive data in application logs
+
+## Development Workflow
+
+### Code Review Process
+- All PRs must pass full test suite including contract, integration, and unit tests
+- Dagster assets must be validated in development environment before merge
+- Breaking changes to data models require explicit migration plans
+- API contract changes require coordination with potential consumers
+
+### Quality Gates
+- Zero test import errors allowed in main branch
+- All Dagster assets must have proper metadata and descriptions
+- Code coverage minimum 80% for business logic, 60% for integration layers
+- All data transformations must include sample data validation tests
+
+### Deployment Process
+- Development environment testing required before production deployment
+- Database migrations must be backwards compatible for rolling deployments
+- Dagster asset backfills require explicit approval for historical data processing
+- Production deployments require smoke tests of all critical data pipelines
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+### Constitution Authority
+This constitution supersedes all other development practices and guidelines; Any deviation requires explicit documentation and architectural decision record (ADR); Breaking constitutional principles requires amendment process with impact analysis
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+### Compliance Requirements
+- All PRs must verify compliance with TDD requirements (tests written first, failing before implementation)
+- Dagster asset implementations must follow orchestration-first principle
+- Data quality validation cannot be bypassed - all data must pass schema validation
+- API rate limits must be respected - no emergency overrides without architectural review
+- Technical debt must be justified with explicit remediation timeline
+
+### Amendment Process
+- Constitutional amendments require full test suite validation and documentation updates
+- Changes to core principles require impact analysis on existing assets and workflows
+- Use CLAUDE.md for runtime development guidance that supplements but does not override constitution
+- Version increments required for any principle modifications
+
+### Enforcement
+- CI/CD pipeline must enforce test-first development (failing tests before implementation)
+- Code review checklist must verify constitutional compliance
+- Architecture decisions that contradict constitution require explicit ADR approval
+- Regular constitutional compliance audits during sprint retrospectives
+
+**Version**: 1.0.0 | **Ratified**: 2025-09-17 | **Last Amended**: 2025-09-17

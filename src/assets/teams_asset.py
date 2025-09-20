@@ -1,7 +1,7 @@
 """NFL teams Dagster asset with nfl-data-py integration."""
 
 import pandas as pd
-from dagster import asset, AssetExecutionContext, MetadataValue
+from dagster import asset, AssetExecutionContext, MetadataValue, TableRecord
 from typing import Dict, Any
 
 from ..services.data_source_factory import get_primary_data_client
@@ -37,14 +37,14 @@ def nfl_teams_asset(context: AssetExecutionContext) -> pd.DataFrame:
             "data_source": "NFL Data Python (primary) with Sleeper API (failover)",
             "schema_validation": "TeamSchema (Pandera)",
             "teams_count_by_conference": MetadataValue.table([
-                ["AFC", len(teams_df[teams_df["conference"] == "AFC"])],
-                ["NFC", len(teams_df[teams_df["conference"] == "NFC"])],
+                TableRecord({"Conference": "AFC", "Count": len(teams_df[teams_df["conference"] == "AFC"])}),
+                TableRecord({"Conference": "NFC", "Count": len(teams_df[teams_df["conference"] == "NFC"])}),
             ]),
             "teams_count_by_division": MetadataValue.table([
-                ["North", len(teams_df[teams_df["division"] == "North"])],
-                ["South", len(teams_df[teams_df["division"] == "South"])],
-                ["East", len(teams_df[teams_df["division"] == "East"])],
-                ["West", len(teams_df[teams_df["division"] == "West"])],
+                TableRecord({"Division": "North", "Count": len(teams_df[teams_df["division"] == "North"])}),
+                TableRecord({"Division": "South", "Count": len(teams_df[teams_df["division"] == "South"])}),
+                TableRecord({"Division": "East", "Count": len(teams_df[teams_df["division"] == "East"])}),
+                TableRecord({"Division": "West", "Count": len(teams_df[teams_df["division"] == "West"])}),
             ]),
         })
 
@@ -134,7 +134,7 @@ def teams_validation_summary(context: AssetExecutionContext, nfl_teams_asset: pd
         "conferences_balanced": validation_results["conferences_balanced"],
         "divisions_balanced": validation_results["divisions_balanced"],
         "data_quality_checks": MetadataValue.table([
-            [check, "✓" if result else "✗"]
+            TableRecord({"Check": check, "Status": "✓" if result else "✗"})
             for check, result in validation_results["data_quality"].items()
         ]),
     })

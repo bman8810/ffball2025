@@ -38,8 +38,8 @@ def load_weekly_data(season: int, weeks: list[int]):
         [season],
         columns=[
             'player_id', 'player_name', 'position', 'recent_team', 'week',
-            'passing_yards', 'passing_tds', 'passing_int', 'passing_att', 'passing_cmp',
-            'rushing_yards', 'rushing_tds', 'rushing_att', 'rushing_fumbles',
+            'passing_yards', 'passing_tds', 'interceptions', 'attempts', 'completions',
+            'rushing_yards', 'rushing_tds', 'carries', 'rushing_fumbles',
             'receiving_yards', 'receiving_tds', 'receptions', 'targets', 'receiving_fumbles',
             'fantasy_points', 'fantasy_points_ppr'
         ]

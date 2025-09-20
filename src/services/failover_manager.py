@@ -172,10 +172,14 @@ class FailoverManager:
 
             # Vegas Lines: The Odds API (Primary) → No backup
             try:
-                odds_client = OddsAPIClient()
-                self.sources["vegas_lines"] = [
-                    DataSource("The-Odds-API", odds_client, SourcePriority.PRIMARY),
-                ]
+                odds_client = OddsAPIClient(allow_missing_key=True)
+                if odds_client._api_key_available:
+                    self.sources["vegas_lines"] = [
+                        DataSource("The-Odds-API", odds_client, SourcePriority.PRIMARY),
+                    ]
+                else:
+                    self.logger.warning("Odds API key not available, skipping vegas lines source")
+                    self.sources["vegas_lines"] = []
             except APIError as e:
                 self.logger.warning(f"Could not initialize Odds API client: {e}")
                 self.sources["vegas_lines"] = []
