@@ -129,9 +129,11 @@ class TradeAnalyzer:
                     is_user=False,
                 )
 
-                # Create recommendation
+                # Create recommendation with deterministic ID to prevent duplicates
+                # ID based on league, user, partner, and players involved
+                player_ids = "_".join(sorted([p.player_id for p in trade["players_out"] + trade["players_in"]]))
                 recommendation = TradeRecommendation(
-                    id=f"rec_trade_{uuid.uuid4().hex[:12]}",
+                    id=f"trade_{league_id}_{user_id}_{team_id}_{player_ids[:40]}",
                     league_id=league_id,
                     user_id=user_id,
                     platform=platform,

@@ -115,9 +115,9 @@ class WaiverAnalyzer:
                 schedule_score=schedule_score,
             )
 
-            # Create recommendation
+            # Create recommendation with deterministic ID to prevent duplicates
             recommendation = WaiverRecommendation(
-                id=f"rec_waiver_{uuid.uuid4().hex[:12]}",
+                id=f"waiver_{league_id}_{user_id}_{player_id}",
                 league_id=league_id,
                 user_id=user_id,
                 platform=platform,
