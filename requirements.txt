@@ -31,6 +31,9 @@ isort>=5.12.0
 flake8>=6.0.0
 mypy>=1.0.0
 
+# Fantasy league APIs
+espn-api>=0.37.0
+
 # Time zone handling
 pytz>=2023.3
 

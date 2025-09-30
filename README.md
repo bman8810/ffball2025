@@ -20,6 +20,11 @@ League-aware fantasy football projection system with uncertainty modeling, waive
 
 2. **Install Dependencies**:
    ```bash
+
+   # Create Python virtual environment
+   python3.12 -m venv .venv
+   source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+
    pip install -r requirements.txt
    pip install -e .
    ```

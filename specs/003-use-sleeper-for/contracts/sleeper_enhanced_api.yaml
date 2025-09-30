@@ -1,0 +1,465 @@
+openapi: 3.0.3
+info:
+  title: Sleeper Enhanced API Contract
+  description: Contract for Sleeper API with all 151+ statistical fields
+  version: 1.0.0
+  contact:
+    name: Fantasy Football 2025 Project
+
+servers:
+  - url: https://api.sleeper.app/v1
+    description: Sleeper Production API
+
+paths:
+  /stats/nfl/regular/{season}/{week}:
+    get:
+      summary: Get NFL weekly statistics for all players
+      description: Returns comprehensive statistics for all NFL players in a specific season and week
+      parameters:
+        - name: season
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 2020
+            maximum: 2025
+          example: 2024
+        - name: week
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 22
+          example: 3
+      responses:
+        '200':
+          description: Successful response with player statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  $ref: '#/components/schemas/PlayerStatistics'
+              example:
+                "4984":
+                  player_id: "4984"
+                  gp: 1.0
+                  pass_yd: 213.0
+                  pass_td: 3.0
+                  pass_int: 1.0
+                  pass_att: 28.0
+                  pass_cmp: 22.0
+                  rush_yd: 25.0
+                  rush_td: 0.0
+                  rush_att: 5.0
+                  rec_yd: 0.0
+                  rec_td: 0.0
+                  rec: 0.0
+                  rec_tgt: 0.0
+                  fum: 0.0
+                  # ... all other 151+ fields
+        '404':
+          description: Season or week not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /players/nfl:
+    get:
+      summary: Get all NFL players
+      description: Returns all NFL players with metadata for field mapping
+      responses:
+        '200':
+          description: Successful response with all players
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  $ref: '#/components/schemas/PlayerInfo'
+
+components:
+  schemas:
+    PlayerStatistics:
+      type: object
+      description: Complete NFL player statistics with all Sleeper API fields
+      properties:
+        # Core identification
+        player_id:
+          type: string
+          description: Sleeper player identifier
+        gp:
+          type: number
+          description: Games played
+          minimum: 0
+          maximum: 1
+
+        # Traditional passing stats
+        pass_yd:
+          type: number
+          description: Passing yards
+          minimum: 0
+        pass_td:
+          type: integer
+          description: Passing touchdowns
+          minimum: 0
+        pass_int:
+          type: integer
+          description: Interceptions thrown
+          minimum: 0
+        pass_att:
+          type: integer
+          description: Pass attempts
+          minimum: 0
+        pass_cmp:
+          type: integer
+          description: Pass completions
+          minimum: 0
+
+        # Traditional rushing stats
+        rush_yd:
+          type: number
+          description: Rushing yards
+        rush_td:
+          type: integer
+          description: Rushing touchdowns
+          minimum: 0
+        rush_att:
+          type: integer
+          description: Rushing attempts
+          minimum: 0
+
+        # Traditional receiving stats
+        rec_yd:
+          type: number
+          description: Receiving yards
+          minimum: 0
+        rec_td:
+          type: integer
+          description: Receiving touchdowns
+          minimum: 0
+        rec:
+          type: integer
+          description: Receptions
+          minimum: 0
+        rec_tgt:
+          type: integer
+          description: Targets
+          minimum: 0
+
+        # Fumbles
+        fum:
+          type: integer
+          description: Fumbles
+          minimum: 0
+
+        # Enhanced kicking stats
+        fga:
+          type: integer
+          description: Field goal attempts
+          minimum: 0
+        fgm:
+          type: integer
+          description: Field goals made
+          minimum: 0
+        fgm_40_49:
+          type: integer
+          description: Field goals made 40-49 yards
+          minimum: 0
+        fgm_lng:
+          type: number
+          description: Longest field goal
+          minimum: 0
+        fgm_pct:
+          type: number
+          description: Field goal percentage
+          minimum: 0
+          maximum: 100
+        xpa:
+          type: integer
+          description: Extra point attempts
+          minimum: 0
+        xpm:
+          type: integer
+          description: Extra points made
+          minimum: 0
+        kick_pts:
+          type: number
+          description: Total kicking points
+          minimum: 0
+
+        # Advanced passing metrics
+        pass_air_yd:
+          type: number
+          description: Air yards
+          minimum: 0
+        pass_lng:
+          type: number
+          description: Longest completion
+          minimum: 0
+        pass_rtg:
+          type: number
+          description: Passer rating
+          minimum: 0
+          maximum: 158.3
+        pass_ypa:
+          type: number
+          description: Yards per attempt
+          minimum: 0
+        pass_ypc:
+          type: number
+          description: Yards per completion
+          minimum: 0
+        pass_sack:
+          type: integer
+          description: Sacks taken
+          minimum: 0
+        pass_sack_yds:
+          type: number
+          description: Sack yards lost
+        cmp_pct:
+          type: number
+          description: Completion percentage
+          minimum: 0
+          maximum: 100
+        qb_hit:
+          type: integer
+          description: QB hits taken
+          minimum: 0
+
+        # Advanced rushing metrics
+        rush_lng:
+          type: number
+          description: Longest rush
+          minimum: 0
+        rush_ypa:
+          type: number
+          description: Rushing yards per attempt
+        rush_fd:
+          type: integer
+          description: First downs rushing
+          minimum: 0
+        rush_btkl:
+          type: integer
+          description: Broken tackles
+          minimum: 0
+        rush_yac:
+          type: number
+          description: Yards after contact
+          minimum: 0
+        rush_tkl_loss:
+          type: integer
+          description: Tackles for loss
+          minimum: 0
+        rush_tkl_loss_yd:
+          type: number
+          description: TFL yards lost
+
+        # Advanced receiving metrics
+        rec_lng:
+          type: number
+          description: Longest reception
+          minimum: 0
+        rec_ypr:
+          type: number
+          description: Yards per reception
+          minimum: 0
+        rec_air_yd:
+          type: number
+          description: Air yards received
+          minimum: 0
+        rec_drop:
+          type: integer
+          description: Dropped passes
+          minimum: 0
+        rec_fd:
+          type: integer
+          description: First downs receiving
+          minimum: 0
+        rec_0_4:
+          type: integer
+          description: Receptions 0-4 yards
+          minimum: 0
+        rec_5_9:
+          type: integer
+          description: Receptions 5-9 yards
+          minimum: 0
+        rec_10_19:
+          type: integer
+          description: Receptions 10-19 yards
+          minimum: 0
+        rec_20_29:
+          type: integer
+          description: Receptions 20-29 yards
+          minimum: 0
+        rec_30_39:
+          type: integer
+          description: Receptions 30-39 yards
+          minimum: 0
+
+        # Snap counts and usage
+        off_snp:
+          type: integer
+          description: Offensive snaps played
+          minimum: 0
+        def_snp:
+          type: integer
+          description: Defensive snaps played
+          minimum: 0
+        st_snp:
+          type: integer
+          description: Special teams snaps
+          minimum: 0
+
+        # Special teams
+        kr:
+          type: integer
+          description: Kick returns
+          minimum: 0
+        kr_yd:
+          type: number
+          description: Kick return yards
+        kr_lng:
+          type: number
+          description: Longest kick return
+          minimum: 0
+        pr:
+          type: integer
+          description: Punt returns
+          minimum: 0
+        pr_yd:
+          type: number
+          description: Punt return yards
+        pr_lng:
+          type: number
+          description: Longest punt return
+          minimum: 0
+
+        # Defensive/IDP stats
+        idp_tkl:
+          type: integer
+          description: Individual tackles
+          minimum: 0
+        idp_tkl_solo:
+          type: integer
+          description: Solo tackles
+          minimum: 0
+        idp_sack:
+          type: integer
+          description: Sacks
+          minimum: 0
+        idp_int:
+          type: integer
+          description: Interceptions
+          minimum: 0
+        idp_pass_def:
+          type: integer
+          description: Pass deflections
+          minimum: 0
+
+        # Position rankings
+        pos_rank_std:
+          type: number
+          description: Position rank (standard)
+          minimum: 1
+        pos_rank_ppr:
+          type: number
+          description: Position rank (PPR)
+          minimum: 1
+        pos_rank_half_ppr:
+          type: number
+          description: Position rank (half-PPR)
+          minimum: 1
+
+        # Fantasy points
+        pts_std:
+          type: number
+          description: Standard fantasy points
+        pts_ppr:
+          type: number
+          description: PPR fantasy points
+        pts_half_ppr:
+          type: number
+          description: Half-PPR fantasy points
+
+      required:
+        - player_id
+        - gp
+
+      additionalProperties: true  # Allow for new fields as Sleeper API evolves
+
+    PlayerInfo:
+      type: object
+      description: Player metadata for field mapping
+      properties:
+        player_id:
+          type: string
+          description: Sleeper player identifier
+        full_name:
+          type: string
+          description: Player full name
+        first_name:
+          type: string
+          description: Player first name
+        last_name:
+          type: string
+          description: Player last name
+        position:
+          type: string
+          enum: [QB, RB, WR, TE, K, DEF]
+          description: Player position
+        team:
+          type: string
+          description: Team abbreviation
+        active:
+          type: boolean
+          description: Whether player is active
+        age:
+          type: integer
+          description: Player age
+        years_exp:
+          type: integer
+          description: Years of NFL experience
+      required:
+        - player_id
+        - position
+        - active
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Error message
+        code:
+          type: integer
+          description: Error code
+        details:
+          type: string
+          description: Additional error details
+      required:
+        - error
+
+  securitySchemes: {}
+
+security: []
+
+tags:
+  - name: Statistics
+    description: NFL player statistics endpoints
+  - name: Players
+    description: NFL player information endpoints

@@ -74,6 +74,9 @@ data/
 *.json
 *.parquet
 
+# Configuration files (contain credentials)
+config/leagues.yaml
+
 # Documentation builds
 docs/_build/
 

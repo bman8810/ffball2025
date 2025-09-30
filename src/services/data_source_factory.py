@@ -6,10 +6,10 @@ from typing import Dict, Optional, Type, Any, Union
 from functools import lru_cache
 
 from .enhanced_base_client import EnhancedBaseAPIClient, APIError
-from .nfl_data_client import NFLDataClient
+# from .nfl_data_client import NFLDataClient  # Temporarily disabled - missing team.py model
 from .odds_api_client import OddsAPIClient
-from .sleeper_api_client import SleeperAPIClient
-from .failover_manager import FailoverManager
+# from .sleeper_api_client import SleeperAPIClient  # Temporarily disabled - missing team.py model
+# from .failover_manager import FailoverManager  # Temporarily disabled - depends on NFLDataClient
 from ..lib.error_handling.circuit_breaker import circuit_breaker_manager, CircuitBreakerError
 from ..lib.error_handling.health_monitor import health_monitor
 from ..lib.error_handling.error_tracker import error_tracker

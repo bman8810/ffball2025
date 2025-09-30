@@ -501,5 +501,250 @@ class SleeperAPIClient(EnhancedBaseAPIClient):
         else:
             return "DEF"  # Default for defensive players
 
+    def get_2025_active_players(self) -> pd.DataFrame:
+        """Get 2025 active fantasy players from Sleeper API.
+
+        Returns:
+            DataFrame with active 2025 players in simplified format for weekly stats
+        """
+        try:
+            self.logger.info("Fetching 2025 active players from Sleeper API")
+
+            # Check rate limits before making request
+            self._check_legacy_rate_limit()
+
+            players_data = self._get_sleeper_players()
+
+            # Extract data from ValidatedResponse if needed
+            if hasattr(players_data, 'data'):
+                players_data = players_data.data
+
+            # Filter to active fantasy players only
+            active_players = []
+            for player_id, player_info in players_data.items():
+                if (player_info.get('active') and
+                    player_info.get('position') in ['QB', 'RB', 'WR', 'TE', 'K'] and
+                    player_info.get('team') is not None):
+
+                    active_players.append({
+                        'player_id': player_id,
+                        'player_name': player_info.get('full_name', ''),
+                        'position': player_info.get('position', ''),
+                        'team_id': player_info.get('team', ''),
+                        'jersey_number': player_info.get('number'),
+                        'years_exp': player_info.get('years_exp', 0),
+                        'college': player_info.get('college', ''),
+                        'height': player_info.get('height', ''),
+                        'weight': player_info.get('weight', ''),
+                        'age': player_info.get('age'),
+                        'birth_date': player_info.get('birth_date'),
+                        'rookie_year': 2025 - (player_info.get('years_exp', 0) if player_info.get('years_exp') else 0)
+                    })
+
+            players_df = pd.DataFrame(active_players)
+            self.logger.info(f"Found {len(players_df)} active 2025 fantasy players")
+
+            return players_df
+
+        except Exception as e:
+            self.logger.error(f"Failed to fetch 2025 active players: {e}")
+            raise APIError(f"Failed to fetch 2025 active players: {str(e)}")
+
+    def get_2025_weekly_stats(self, week: int) -> pd.DataFrame:
+        """Get 2025 weekly statistics for a specific week.
+
+        Fetches actual weekly stats from Sleeper API endpoint:
+        https://api.sleeper.app/v1/stats/nfl/regular/2025/{week}
+
+        Args:
+            week: Week number (1-22)
+
+        Returns:
+            DataFrame with weekly stats in historical format
+        """
+        try:
+            self.logger.info(f"Fetching 2025 Week {week} stats from Sleeper API")
+
+            # Check rate limits before making request
+            self._check_legacy_rate_limit()
+
+            # Fetch weekly stats from Sleeper API (relative URL for _make_request)
+            stats_url = f"stats/nfl/regular/2025/{week}"
+            stats_response = self._make_request("GET", stats_url)
+
+            # Handle ValidatedResponse wrapper if present
+            if hasattr(stats_response, 'data'):
+                stats_data = stats_response.data
+            else:
+                stats_data = stats_response
+
+            if not stats_data:
+                self.logger.warning(f"No stats data returned for Week {week}")
+                return self._get_empty_weekly_dataframe()
+
+            # Get player information for name/position/team lookups
+            players_response = self._get_sleeper_players()
+
+            # Handle ValidatedResponse wrapper if present
+            if hasattr(players_response, 'data'):
+                players_data = players_response.data
+            else:
+                players_data = players_response
+
+            # Convert stats to our format
+            weekly_stats = []
+            processed_count = 0
+
+            for player_id, stats in stats_data.items():
+                # Skip team stats (start with "TEAM_")
+                if player_id.startswith("TEAM_"):
+                    continue
+
+                # Get player info from cache
+                player_info = players_data.get(player_id, {})
+
+                # Only include fantasy-relevant positions
+                position = player_info.get('position', '')
+                if position not in ['QB', 'RB', 'WR', 'TE', 'K']:
+                    continue
+
+                # Only include players with team assignments
+                team = player_info.get('team', '')
+                if not team:
+                    continue
+
+                # Build player stats record
+                player_name = f"{player_info.get('first_name', '')} {player_info.get('last_name', '')}".strip()
+                if not player_name:
+                    player_name = player_info.get('full_name', f'Player_{player_id}')
+
+                # Map Sleeper stats to our model fields
+                stat_record = {
+                    'player_id': player_id,
+                    'player_name': player_name,
+                    'position': position,
+                    'team_id': team,
+                    'week': week,
+                    'season': 2025,
+                    'games_played': 1 if stats.get('gp', 0) > 0 else 0,
+
+                    # Passing stats
+                    'passing_yards': float(stats.get('pass_yd', 0)),
+                    'passing_tds': int(stats.get('pass_td', 0)),
+                    'passing_interceptions': int(stats.get('pass_int', 0)),
+                    'passing_attempts': int(stats.get('pass_att', 0)),
+                    'passing_completions': int(stats.get('pass_cmp', 0)),
+
+                    # Rushing stats
+                    'rushing_yards': float(stats.get('rush_yd', 0)),
+                    'rushing_tds': int(stats.get('rush_td', 0)),
+                    'rushing_attempts': int(stats.get('rush_att', 0)),
+                    'rushing_fumbles': int(stats.get('fum', 0)),
+
+                    # Receiving stats
+                    'receiving_yards': float(stats.get('rec_yd', 0)),
+                    'receiving_tds': int(stats.get('rec_td', 0)),
+                    'receptions': int(stats.get('rec', 0)),
+                    'targets': int(stats.get('rec_tgt', 0)),
+                }
+
+                # Calculate fantasy points using our standard calculation
+                from ..lib.fantasy_points import calculate_fantasy_points_2025
+
+                fantasy_std, fantasy_ppr = calculate_fantasy_points_2025(
+                    passing_yards=stat_record['passing_yards'],
+                    passing_tds=stat_record['passing_tds'],
+                    passing_interceptions=stat_record['passing_interceptions'],
+                    rushing_yards=stat_record['rushing_yards'],
+                    rushing_tds=stat_record['rushing_tds'],
+                    rushing_fumbles=stat_record['rushing_fumbles'],
+                    receiving_yards=stat_record['receiving_yards'],
+                    receiving_tds=stat_record['receiving_tds'],
+                    receptions=stat_record['receptions']
+                )
+
+                stat_record['fantasy_points'] = fantasy_std
+                stat_record['fantasy_points_ppr'] = fantasy_ppr
+
+                weekly_stats.append(stat_record)
+                processed_count += 1
+
+            self.logger.info(f"Processed {processed_count} player stats for Week {week}")
+
+            if not weekly_stats:
+                self.logger.warning(f"No valid fantasy player stats found for Week {week}")
+                return self._get_empty_weekly_dataframe()
+
+            # Convert to DataFrame
+            df = pd.DataFrame(weekly_stats)
+
+            # Ensure historical compatibility
+            from ..models.weekly_2025_stats import ensure_historical_compatibility
+            df = ensure_historical_compatibility(df)
+
+            self.logger.info(f"Successfully fetched {len(df)} weekly stats for Week {week}")
+            return df
+
+        except Exception as e:
+            self.logger.error(f"Failed to fetch 2025 weekly stats: {e}")
+            raise APIError(f"Failed to fetch 2025 weekly stats: {str(e)}")
+
+    def _get_empty_weekly_dataframe(self) -> pd.DataFrame:
+        """Helper to return empty DataFrame with correct weekly stats schema."""
+        from ..models.weekly_2025_stats import HISTORICAL_COLUMN_ORDER, HISTORICAL_DTYPES
+
+        empty_data = {col: [] for col in HISTORICAL_COLUMN_ORDER}
+        df = pd.DataFrame(empty_data)
+
+        # Set correct data types
+        for col, dtype in HISTORICAL_DTYPES.items():
+            if col in df.columns:
+                df[col] = df[col].astype(dtype)
+
+        return df
+
+    def validate_2025_data_freshness(self) -> dict:
+        """Validate that 2025 data is fresh and available.
+
+        Returns:
+            Dict with freshness status and last update time
+        """
+        try:
+            self.logger.info("Validating 2025 data freshness")
+
+            # Check if API is responsive
+            health_status = self.health_check()
+            if not health_status:
+                return {
+                    'is_fresh': False,
+                    'last_updated': None,
+                    'error': 'Sleeper API health check failed'
+                }
+
+            # Get current player count as freshness indicator
+            players_df = self.get_2025_active_players()
+            player_count = len(players_df)
+
+            # Expected range for active fantasy players
+            expected_min, expected_max = 800, 1000
+
+            is_fresh = expected_min <= player_count <= expected_max
+
+            return {
+                'is_fresh': is_fresh,
+                'last_updated': datetime.now().isoformat(),
+                'player_count': player_count,
+                'expected_range': f"{expected_min}-{expected_max}",
+                'status': 'healthy' if is_fresh else 'warning'
+            }
+
+        except Exception as e:
+            self.logger.error(f"Failed to validate 2025 data freshness: {e}")
+            return {
+                'is_fresh': False,
+                'last_updated': None,
+                'error': str(e)
+            }
+
 
 __all__ = ["SleeperAPIClient"]

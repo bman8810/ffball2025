@@ -1,6 +1,6 @@
 """Data models package for NFL data ingestion system."""
 
-from .team import Team, TeamSchema
+# from .team import Team, TeamSchema  # Temporarily disabled - conflicts with fantasy_team.py
 from .player import Player, PlayerSchema
 from .game import Game, GameSchema
 from .player_statistics import PlayerStatistics, PlayerStatisticsSchema

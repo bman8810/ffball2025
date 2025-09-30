@@ -1,0 +1,413 @@
+openapi: 3.0.3
+info:
+  title: Historical Migration API Contract
+  description: Contract for migrating historical NFL data from multiple sources to Sleeper API format
+  version: 1.0.0
+
+paths:
+  /migration/seasons/{season}:
+    post:
+      summary: Migrate a full season of data
+      description: Migrate all weeks of data for a specific season from source to Sleeper format
+      parameters:
+        - name: season
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 2020
+            maximum: 2024
+          example: 2023
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MigrationRequest'
+      responses:
+        '202':
+          description: Migration started successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MigrationResponse'
+        '400':
+          description: Invalid migration request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Migration already in progress for this season
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /migration/seasons/{season}/weeks/{week}:
+    post:
+      summary: Migrate a specific week of data
+      description: Migrate data for a specific season and week
+      parameters:
+        - name: season
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 2020
+            maximum: 2024
+        - name: week
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 18
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MigrationRequest'
+      responses:
+        '200':
+          description: Migration completed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MigrationResult'
+        '400':
+          description: Invalid migration parameters
+        '500':
+          description: Migration failed
+
+  /migration/status/{migration_id}:
+    get:
+      summary: Get migration status
+      description: Check the status of an ongoing or completed migration
+      parameters:
+        - name: migration_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Migration status retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MigrationStatus'
+        '404':
+          description: Migration not found
+
+  /validation/consistency:
+    post:
+      summary: Validate data consistency between sources
+      description: Compare data between original source and migrated Sleeper format
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ValidationRequest'
+      responses:
+        '200':
+          description: Validation completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationResult'
+
+components:
+  schemas:
+    MigrationRequest:
+      type: object
+      properties:
+        source_type:
+          type: string
+          enum: [nfl_data_py, sleeper_api]
+          description: Source data system to migrate from
+        destination_format:
+          type: string
+          enum: [sleeper_enhanced]
+          description: Target format for migrated data
+        validation_level:
+          type: string
+          enum: [basic, standard, comprehensive]
+          description: Level of validation to perform
+          default: standard
+        batch_size:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: Number of records to process per batch
+          default: 100
+        resume_from_checkpoint:
+          type: boolean
+          description: Whether to resume from last checkpoint
+          default: false
+        field_mapping_version:
+          type: string
+          description: Version of field mapping schema to use
+          default: "2.0.0"
+      required:
+        - source_type
+        - destination_format
+
+    MigrationResponse:
+      type: object
+      properties:
+        migration_id:
+          type: string
+          format: uuid
+          description: Unique identifier for this migration
+        status:
+          type: string
+          enum: [pending, in_progress, completed, failed]
+        estimated_duration_minutes:
+          type: integer
+          description: Estimated time to complete migration
+        total_records_estimated:
+          type: integer
+          description: Estimated number of records to migrate
+        started_at:
+          type: string
+          format: date-time
+          description: Migration start timestamp
+      required:
+        - migration_id
+        - status
+
+    MigrationResult:
+      type: object
+      properties:
+        migration_id:
+          type: string
+          format: uuid
+        season:
+          type: integer
+        week:
+          type: integer
+          nullable: true
+        records_processed:
+          type: integer
+          description: Total records processed
+        records_migrated:
+          type: integer
+          description: Successfully migrated records
+        records_failed:
+          type: integer
+          description: Failed record count
+        validation_score:
+          type: number
+          minimum: 0.0
+          maximum: 1.0
+          description: Data quality validation score
+        field_coverage:
+          type: object
+          description: Coverage of fields in migrated data
+          additionalProperties:
+            type: number
+        processing_time_seconds:
+          type: number
+          description: Total processing time
+        data_integrity_hash:
+          type: string
+          description: Hash of migrated data for verification
+      required:
+        - migration_id
+        - season
+        - records_processed
+        - records_migrated
+        - validation_score
+
+    MigrationStatus:
+      type: object
+      properties:
+        migration_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [pending, in_progress, completed, failed, cancelled]
+        progress_percentage:
+          type: number
+          minimum: 0.0
+          maximum: 100.0
+        current_phase:
+          type: string
+          enum: [initializing, fetching, transforming, validating, storing, finalizing]
+        records_processed:
+          type: integer
+        records_remaining:
+          type: integer
+        estimated_completion:
+          type: string
+          format: date-time
+          nullable: true
+        error_details:
+          type: array
+          items:
+            $ref: '#/components/schemas/MigrationError'
+        performance_metrics:
+          $ref: '#/components/schemas/PerformanceMetrics'
+      required:
+        - migration_id
+        - status
+        - progress_percentage
+
+    ValidationRequest:
+      type: object
+      properties:
+        season:
+          type: integer
+          minimum: 2020
+          maximum: 2024
+        week:
+          type: integer
+          minimum: 1
+          maximum: 18
+          nullable: true
+        source_a:
+          type: string
+          enum: [nfl_data_py, sleeper_api]
+        source_b:
+          type: string
+          enum: [nfl_data_py, sleeper_api]
+        validation_fields:
+          type: array
+          items:
+            type: string
+          description: Specific fields to validate (empty = all overlapping fields)
+        tolerance_percentage:
+          type: number
+          minimum: 0.0
+          maximum: 100.0
+          description: Acceptable variance percentage
+          default: 2.0
+      required:
+        - season
+        - source_a
+        - source_b
+
+    ValidationResult:
+      type: object
+      properties:
+        validation_id:
+          type: string
+          format: uuid
+        season:
+          type: integer
+        week:
+          type: integer
+          nullable: true
+        overall_score:
+          type: number
+          minimum: 0.0
+          maximum: 1.0
+          description: Overall data consistency score
+        field_correlations:
+          type: object
+          description: Correlation coefficients by field
+          additionalProperties:
+            type: number
+        outliers_detected:
+          type: integer
+          description: Number of statistical outliers found
+        discrepancy_summary:
+          type: object
+          properties:
+            total_comparisons:
+              type: integer
+            exact_matches:
+              type: integer
+            within_tolerance:
+              type: integer
+            significant_differences:
+              type: integer
+        detailed_report_url:
+          type: string
+          format: uri
+          description: URL to detailed validation report
+      required:
+        - validation_id
+        - season
+        - overall_score
+
+    MigrationError:
+      type: object
+      properties:
+        error_type:
+          type: string
+          enum: [validation_error, api_error, transformation_error, storage_error]
+        error_message:
+          type: string
+        error_context:
+          type: object
+          description: Additional context about the error
+        record_id:
+          type: string
+          nullable: true
+          description: Player/record ID where error occurred
+        timestamp:
+          type: string
+          format: date-time
+        is_recoverable:
+          type: boolean
+          description: Whether this error can be automatically retried
+      required:
+        - error_type
+        - error_message
+        - timestamp
+
+    PerformanceMetrics:
+      type: object
+      properties:
+        records_per_second:
+          type: number
+          description: Processing rate
+        api_calls_made:
+          type: integer
+          description: Total API calls during migration
+        api_rate_limit_hits:
+          type: integer
+          description: Number of times rate limited
+        memory_usage_mb:
+          type: number
+          description: Peak memory usage
+        cache_hit_rate:
+          type: number
+          minimum: 0.0
+          maximum: 1.0
+          description: Percentage of requests served from cache
+        data_transfer_mb:
+          type: number
+          description: Total data transferred
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Error message
+        code:
+          type: integer
+          description: Error code
+        details:
+          type: string
+          description: Additional error details
+        migration_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Associated migration ID if applicable
+      required:
+        - error
+
+tags:
+  - name: Migration
+    description: Data migration operations
+  - name: Validation
+    description: Data consistency validation
