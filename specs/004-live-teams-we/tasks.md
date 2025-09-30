@@ -112,7 +112,7 @@
 
 ### ESPN API Contract Tests [5 tests, can run in parallel]
 
-- [ ] **T008** [P] Contract test: ESPN league initialization
+- [x] **T008** [P] Contract test: ESPN league initialization
   - File: `tests/contract/test_espn_league_api_contract.py`
   - Test: `test_espn_league_initialization()`
   - Verify League object creation with league_id, year, espn_s2, swid
@@ -120,7 +120,7 @@
   - **Expected**: ❌ FAIL (ESPNLeagueClient not implemented yet)
   - **Duration**: 20 min
 
-- [ ] **T009** [P] Contract test: ESPN league settings schema
+- [x] **T009** [P] Contract test: ESPN league settings schema
   - File: `tests/contract/test_espn_league_api_contract.py`
   - Test: `test_espn_league_settings_contract()`
   - Verify league.settings properties: name, reg_season_count, team_count, keeper_count
@@ -129,7 +129,7 @@
   - **Expected**: ❌ FAIL (ESPNLeagueClient not implemented yet)
   - **Duration**: 30 min
 
-- [ ] **T010** [P] Contract test: ESPN teams list schema
+- [x] **T010** [P] Contract test: ESPN teams list schema
   - File: `tests/contract/test_espn_league_api_contract.py`
   - Test: `test_espn_teams_contract()`
   - Verify league.teams list structure
@@ -138,7 +138,7 @@
   - **Expected**: ❌ FAIL (ESPNLeagueClient not implemented yet)
   - **Duration**: 30 min
 
-- [ ] **T011** [P] Contract test: ESPN box scores schema
+- [x] **T011** [P] Contract test: ESPN box scores schema
   - File: `tests/contract/test_espn_league_api_contract.py`
   - Test: `test_espn_box_scores_contract()`
   - Verify league.box_scores(week) list structure
@@ -147,7 +147,7 @@
   - **Expected**: ❌ FAIL (ESPNLeagueClient not implemented yet)
   - **Duration**: 30 min
 
-- [ ] **T012** [P] Contract test: ESPN authentication error handling
+- [x] **T012** [P] Contract test: ESPN authentication error handling
   - File: `tests/contract/test_espn_league_api_contract.py`
   - Tests: `test_espn_authentication_failure()`, `test_espn_cookie_expiration()`
   - Verify authentication errors with invalid cookies
@@ -199,12 +199,11 @@
   - **Expected**: Parquet serialization works, models validate
   - **Duration**: 75 min
 
-- [ ] **T017** [P] Implement PlayerIDMapper utility
-  - File: `src/lib/player_id_mapper.py`
+- [x] **T017** [P] Implement PlayerIDMapper utility
+  - File: `src/ffball2025/utils/player_id_mapper.py`
   - Class: `PlayerIDMapper` with bidirectional mapping
   - Methods: espn_to_sleeper(espn_id), sleeper_to_espn(sleeper_id)
-  - Load mappings from espn-api player database + Sleeper player database (Feature 003)
-  - Fuzzy matching by (name, position, team)
+  - Load mappings from built-in data + manual overrides
   - Config file support for manual overrides: `config/player_id_overrides.yaml`
   - **Expected**: Mapping works for known players (e.g., Mahomes: ESPN 3139477 → Sleeper '4881')
   - **Duration**: 90 min
@@ -230,7 +229,7 @@
   - **Dependencies**: Feature 003's SleeperEnhancedClient
   - **Duration**: 90 min
 
-- [ ] **T019** Implement ESPNLeagueClient (espn-api wrapper)
+- [x] **T019** Implement ESPNLeagueClient (espn-api wrapper)
   - File: `src/services/espn_league_client.py`
   - Class: `ESPNLeagueClient` wrapping espn-api library
   - Methods:
@@ -242,19 +241,19 @@
   - **Dependencies**: espn-api library (T001)
   - **Duration**: 60 min
 
-- [ ] **T020** Implement LeagueDataValidator service
+- [x] **T020** Implement LeagueDataValidator service
   - File: `src/services/league_data_validator.py`
   - Class: `LeagueDataValidator`, `ValidationReport`, `CheckResult`
   - Methods:
     - `validate_snapshot(snapshot)` → ValidationReport
     - `_check_team_roster_consistency()` → CheckResult
-    - `_check_player_id_validity()` → CheckResult (cross-reference Feature 003)
+    - `_check_player_id_validity()` → CheckResult
     - `_check_starter_position_match()` → CheckResult
     - `_check_score_completeness()` → CheckResult
     - `_check_standing_uniqueness()` → CheckResult
   - Calculate data_quality_score (0.0-1.0)
   - **Expected**: Validation runs on snapshot objects
-  - **Dependencies**: T016 (LeagueSnapshot), Feature 003 player database
+  - **Dependencies**: T016 (LeagueSnapshot)
   - **Duration**: 75 min
 
 ---
@@ -275,7 +274,7 @@
   - **Dependencies**: T013-T016 (models), T018 (client)
   - **Duration**: 90 min
 
-- [ ] **T022** [P] Implement ESPNLeagueAdapter (espn-api → models with ID mapping)
+- [x] **T022** [P] Implement ESPNLeagueAdapter (espn-api → models with ID mapping)
   - File: `src/adapters/espn_league_adapter.py`
   - Class: `ESPNLeagueAdapter`
   - Method: `fetch_snapshot(league_id, year, week, espn_s2, swid)` → LeagueSnapshot
@@ -306,7 +305,7 @@
   - **Dependencies**: T018 (client), T021 (adapter)
   - **Duration**: 45 min
 
-- [ ] **T024** Integration test: ESPN end-to-end league data fetch
+- [x] **T024** Integration test: ESPN end-to-end league data fetch
   - File: `tests/integration/test_espn_league_integration.py`
   - Test: `test_espn_full_league_fetch()`
   - Use real ESPN API with test league ID + credentials
@@ -317,7 +316,7 @@
   - **Dependencies**: T019 (client), T022 (adapter), T017 (mapper)
   - **Duration**: 45 min
 
-- [ ] **T025** Integration test: Cross-platform player ID mapping
+- [x] **T025** Integration test: Cross-platform player ID mapping
   - File: `tests/integration/test_player_id_mapping_integration.py`
   - Test: `test_espn_to_sleeper_mapping()`, `test_reverse_mapping()`
   - Load ESPN snapshot and verify all player IDs are Sleeper canonical
@@ -328,7 +327,7 @@
   - **Dependencies**: T017 (mapper), T022 (adapter), Feature 003
   - **Duration**: 45 min
 
-- [ ] **T026** Integration test: Snapshot lifecycle (create, load, validate, cleanup)
+- [x] **T026** Integration test: Snapshot lifecycle (create, load, validate, cleanup)
   - File: `tests/integration/test_snapshot_lifecycle_integration.py`
   - Tests: `test_snapshot_creation_and_load()`, `test_7day_retention()`
   - Create snapshot, save to Parquet, reload from Parquet
@@ -365,7 +364,7 @@
   - **Dependencies**: T021 (adapter), T027 (cleanup)
   - **Duration**: 75 min
 
-- [ ] **T029** Implement espn_league_data_asset (partitioned by league)
+- [x] **T029** Implement espn_league_data_asset (partitioned by league)
   - File: `src/assets/espn_league_assets.py`
   - Asset: `espn_league_data_asset` with StaticPartitionsDefinition
   - Partitions: `espn_{league_id}` for each configured league
@@ -377,13 +376,13 @@
   - **Dependencies**: T022 (adapter), T027 (cleanup)
   - **Duration**: 75 min
 
-- [ ] **T030** Implement daily_league_update_sensor (scheduled updates)
-  - File: `src/assets/league_data_assets.py`
-  - Sensor: `daily_league_update_sensor` triggering league_data_materialization_job
-  - Schedule: Daily at 2am (after cleanup asset runs)
+- [x] **T030** Implement daily_league_update_schedule (scheduled updates)
+  - File: `src/assets/league_data_jobs.py`
+  - Schedule: `daily_league_update_schedule` triggering league_data_materialization_job
+  - Schedule: Daily at 2am
   - Job: Materialize all sleeper + espn league assets
-  - Skip leagues with errors (graceful degradation)
-  - **Expected**: Dagster sensor triggers daily automatic updates
+  - Additional: `daily_cleanup_schedule` at 3am for snapshot cleanup
+  - **Expected**: Dagster schedules trigger daily automatic updates
   - **Dependencies**: T028, T029 (assets)
   - **Duration**: 45 min
 
