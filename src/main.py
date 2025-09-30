@@ -1,0 +1,75 @@
+"""Main FastAPI application for Fantasy Football 2025.
+
+Feature 005: Recommendation Application
+Provides REST API for waiver and trade recommendations.
+"""
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from src.api.recommendations import router as recommendations_router
+from src.api.leagues import router as leagues_router
+
+# Create FastAPI app
+app = FastAPI(
+    title="Fantasy Football 2025 API",
+    description="AI-powered waiver wire and trade recommendations",
+    version="0.1.0",
+    docs_url="/docs",
+    redoc_url="/redoc",
+)
+
+# Configure CORS for frontend
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:3000",  # Next.js dev server
+        "http://127.0.0.1:3000",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Include API routers
+app.include_router(recommendations_router)
+app.include_router(leagues_router)
+
+
+# Health check endpoint
+@app.get("/health")
+async def health_check():
+    """System health check endpoint."""
+    return {
+        "status": "healthy",
+        "version": "0.1.0",
+        "features": {
+            "feature_003": "complete",
+            "feature_004": "complete",
+            "feature_005": "active",
+        },
+    }
+
+
+# Root endpoint
+@app.get("/")
+async def root():
+    """API root endpoint."""
+    return {
+        "message": "Fantasy Football 2025 API",
+        "version": "0.1.0",
+        "docs": "/docs",
+        "health": "/health",
+    }
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(
+        "src.main:app",
+        host="0.0.0.0",
+        port=8000,
+        reload=True,
+        log_level="info",
+    )
