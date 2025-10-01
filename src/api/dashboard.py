@@ -383,17 +383,94 @@ async def get_league_stats(
     # Add rate limiting headers
     _add_rate_limit_headers(response)
 
-    # Load league data
-    league_data = _load_league_snapshot(league_id)
+    # Load league data for current week
+    snapshot = _load_league_snapshot(league_id)
 
-    # TODO: Aggregate league snapshots across all weeks
-    # TODO: Calculate standings (sorted by wins then points)
-    # TODO: Compute weekly leaders, season leaders
-    # TODO: Calculate playoff picture
-    # TODO: Compute head-to-head records
+    # Calculate standings from team records
+    standings = []
+    for team in snapshot.teams:
+        # Get team's total points from weekly scores
+        team_points = sum(
+            ws.points for ws in snapshot.weekly_scores if ws.team_id == team.team_id
+        )
 
-    # For now, this will raise 404 from _load_league_snapshot
-    pass
+        standings.append(TeamStandingResponse(
+            team_id=team.team_id,
+            team_name=team.team_name,
+            wins=team.record.wins,
+            losses=team.record.losses,
+            ties=team.record.ties,
+            points_for=team_points,
+            points_against=0.0,  # TODO: Calculate from matchups
+            rank=0  # Will be calculated after sorting
+        ))
+
+    # Sort standings by wins (desc), then points_for (desc)
+    standings.sort(key=lambda x: (x.wins, x.points_for), reverse=True)
+
+    # Assign ranks
+    for idx, standing in enumerate(standings, start=1):
+        standing.rank = idx
+
+    # Calculate weekly leaders (current week)
+    top_team = max(standings, key=lambda x: x.points_for) if standings else None
+    weekly_leaders = WeeklyLeadersResponse(
+        top_scoring_team={
+            "team_id": top_team.team_id if top_team else "",
+            "team_name": top_team.team_name if top_team else "",
+            "points": top_team.points_for if top_team else 0.0
+        },
+        top_scoring_player={
+            "player_id": "",
+            "player_name": "N/A",
+            "points": 0.0
+        },  # TODO: Calculate from player stats
+        most_transactions={
+            "team_id": "",
+            "team_name": "N/A",
+            "count": 0
+        }  # TODO: Calculate from transaction history
+    )
+
+    # Calculate season leaders
+    highest_points_team = max(standings, key=lambda x: x.points_for) if standings else standings[0]
+    most_wins_team = max(standings, key=lambda x: x.wins) if standings else standings[0]
+
+    season_leaders = SeasonLeadersResponse(
+        highest_total_points=highest_points_team,
+        most_wins=most_wins_team,
+        most_transactions={
+            "team_id": "",
+            "team_name": "N/A",
+            "count": 0
+        }  # TODO: Calculate from transaction history
+    )
+
+    # Calculate playoff picture (top 6 teams)
+    playoff_cutoff = 6
+    playoff_teams = [s.team_id for s in standings[:playoff_cutoff]]
+
+    playoff_picture = PlayoffPictureResponse(
+        playoff_teams=playoff_teams,
+        playoff_cutoff=playoff_cutoff,
+        clinched=[],  # TODO: Calculate based on remaining weeks
+        eliminated=[]  # TODO: Calculate based on remaining weeks
+    )
+
+    # Calculate head-to-head records
+    # For now, return empty list - would need matchup history
+    head_to_head = []
+
+    return LeagueStatsResponse(
+        league_id=snapshot.league_id,
+        league_name=snapshot.league_id,  # TODO: Get league name from metadata
+        current_week=snapshot.week,
+        standings=standings,
+        weekly_leaders=weekly_leaders,
+        season_leaders=season_leaders,
+        playoff_picture=playoff_picture,
+        head_to_head=head_to_head
+    )
 
 
 @router.get("/leagues", response_model=LeaguesResponse)
