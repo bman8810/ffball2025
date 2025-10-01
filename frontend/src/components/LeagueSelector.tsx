@@ -39,3 +39,5 @@ export function LeagueSelector({ leagues }: LeagueSelectorProps) {
     </div>
   );
 }
+
+export default LeagueSelector;
