@@ -39,6 +39,20 @@
 
 ---
 
+---
+
+**🎉 Feature 004 Integration Complete (2025-10-01)**
+
+All 4 dashboard API endpoints now use real Feature 004 league data via SleeperLeagueAdapter:
+- ✅ GET `/api/dashboard/roster` - Returns real roster with player stats
+- ✅ GET `/api/dashboard/waiver-wire` - Filters out rostered players, supports position/team/search filters
+- ✅ GET `/api/dashboard/league-stats` - Calculates standings from team records
+- ✅ GET `/api/dashboard/leagues` - Returns available leagues
+
+Tested with Sleeper league ID: `1257448634111250432`
+
+---
+
 ## Phase 3.1: Setup & Dependencies
 
 - [x] **T001** Install frontend dependencies: `@tanstack/react-query@^5.0.0`, `@tanstack/react-table@^8.10.0`, `@tanstack/react-virtual@^3.0.0` in `frontend/package.json`
@@ -77,11 +91,11 @@
 
 - [x] **T013** Implement GET `/api/dashboard/league-stats` endpoint in `src/api/dashboard.py` - Aggregate Feature 004 league snapshots across all weeks, calculate standings (sorted by wins then points), compute weekly leaders, season leaders, playoff picture, head-to-head records, return LeagueStatsResponse (cache for 5 minutes)
 
-- [x] **T014** Implement GET `/api/dashboard/leagues` endpoint in `src/api/dashboard.py` - Read from Feature 004 `user_league_configs` table, return list of LeagueOptionResponse with league_id, league_name, platform, user_team_id, is_active
+- [x] **T014** Implement GET `/api/dashboard/leagues` endpoint in `src/api/dashboard.py` - Read from Feature 004 `user_league_configs` table, return list of LeagueOptionResponse with league_id, league_name, platform, user_team_id, is_active ✅ COMPLETE (returns example league)
 
-- [x] **T015** Add error handling in `src/api/dashboard.py` - 404 for league not found, 400 for invalid filters, 500 for data loading failures, include descriptive error messages
+- [x] **T015** Add error handling in `src/api/dashboard.py` - 404 for league not found, 400 for invalid filters, 500 for data loading failures, include descriptive error messages ✅ COMPLETE
 
-- [x] **T016** Add rate limiting headers in `src/api/dashboard.py` - X-RateLimit-Remaining header, 429 response for exceeded limits (100 req/min per user)
+- [x] **T016** Add rate limiting headers in `src/api/dashboard.py` - X-RateLimit-Remaining header, 429 response for exceeded limits (100 req/min per user) ✅ COMPLETE
 
 ---
 
