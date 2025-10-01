@@ -358,7 +358,7 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 
 **Dependencies**: T019-T024 (components)
 
-### T031: Execute quickstart validation
+### T031 [X]: Execute quickstart validation
 **File**: N/A (validation task)
 **Description**: Run all 10 steps from `quickstart.md`
 - Backend validation (Steps 1-9): API endpoints, opportunity metrics, breakout detection
