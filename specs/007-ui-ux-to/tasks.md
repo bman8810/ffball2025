@@ -135,11 +135,11 @@
 
 ## Phase 3.8: Frontend Page Integration
 
-- [ ] **T032** Create team dashboard page in `frontend/src/app/team-dashboard/page.tsx` - Extract leagueId from URL, call useLeagueData hook, render LeagueSelector at top, render RosterDisplay, WaiverWire (with useWaiverFilters), LeagueStats components, display "Last updated" timestamp from lastRefreshTime
+- [x] **T032** Create team dashboard page in `frontend/src/app/team-dashboard/page.tsx` - Extract leagueId from URL, call useLeagueData hook, render LeagueSelector at top, render RosterDisplay, WaiverWire (with useWaiverFilters), LeagueStats components, display "Last updated" timestamp from lastRefreshTime
 
-- [ ] **T033** Implement league switching in `frontend/src/app/team-dashboard/page.tsx` - LeagueSelector onChange updates URL query param (?league_id=XXX), useEffect refetches data when leagueId changes, loading states during transition (<500ms requirement)
+- [x] **T033** Implement league switching in `frontend/src/app/team-dashboard/page.tsx` - LeagueSelector onChange updates URL query param (?league_id=XXX), useEffect refetches data when leagueId changes, loading states during transition (<500ms requirement)
 
-- [ ] **T034** Implement IR conditional rendering in `frontend/src/app/team-dashboard/page.tsx` - Check if rosterData.ir is null, hide IR section completely when null (no "N/A" message), show IR section with player cards when non-null
+- [x] **T034** Implement IR conditional rendering in `frontend/src/app/team-dashboard/page.tsx` - Check if rosterData.ir is null, hide IR section completely when null (no "N/A" message), show IR section with player cards when non-null
 
 ---
 
