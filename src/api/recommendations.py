@@ -348,34 +348,46 @@ def _load_player_stats_from_feature_003() -> List[dict]:
     """
     Load player stats from Feature 003 Parquet files.
 
-    Returns mock data for now - should be replaced with actual Feature 003 loading.
+    Loads the latest week of data from the historical Parquet storage.
     """
-    # TODO: Load from data/historical/season=2025/week=*/stats.parquet
-    # For now, return mock data
-    return [
-        {
-            "player_id": "8111",
-            "full_name": "Josh Allen",
-            "position": "QB",
-            "team": "BUF",
-            "fantasy_points_ppr": 25.0,
-            "recent_points": [28.0, 22.0, 27.0],
-            "opponent_ranks": [15, 20, 12, 18],
-            "injury_history": [],
-            "injury_status": "Healthy",
-        },
-        {
-            "player_id": "4034",
-            "full_name": "Derrick Henry",
-            "position": "RB",
-            "team": "BAL",
-            "fantasy_points_ppr": 18.5,
-            "recent_points": [20.0, 15.0, 22.0],
-            "opponent_ranks": [10, 8, 16, 14],
-            "injury_history": [],
-            "injury_status": "Healthy",
-        },
-    ]
+    data_dir = Path("data/historical")
+    season = 2025
+
+    # Find the latest week with data
+    week_dirs = sorted([d for d in data_dir.glob(f"season={season}/week=*") if d.is_dir()])
+    if not week_dirs:
+        return []
+
+    latest_week_dir = week_dirs[-1]
+
+    # Load current week player stats
+    stats_file = latest_week_dir / "stats.parquet"
+    if not stats_file.exists():
+        return []
+
+    df = pd.read_parquet(stats_file)
+
+    # Convert DataFrame to list of dicts with required fields
+    player_stats = []
+    for _, row in df.iterrows():
+        # Skip players with missing critical data
+        if pd.isna(row.get("player_id")) or pd.isna(row.get("player_name")):
+            continue
+
+        player_dict = {
+            "player_id": str(row.get("player_id", "")),
+            "full_name": row.get("player_name", "Unknown"),
+            "position": row.get("position", ""),
+            "team": row.get("team_id", ""),
+            "fantasy_points_ppr": float(row.get("fantasy_points_ppr", 0.0)) if pd.notna(row.get("fantasy_points_ppr")) else 0.0,
+            "recent_points": [],  # Would need multi-week aggregation
+            "opponent_ranks": [],  # Would need schedule data
+            "injury_history": [],  # Would need injury tracking
+            "injury_status": "Unknown",  # Would need injury API
+        }
+        player_stats.append(player_dict)
+
+    return player_stats
 
 
 def _fetch_league_data(
@@ -385,23 +397,57 @@ def _fetch_league_data(
     Fetch league data using Feature 004 clients.
 
     Returns (user_roster, available_players).
-    Mock implementation for now.
     """
-    # TODO: Use Feature 004 SleeperLeagueClient or ESPNLeagueClient
-    user_roster = [
-        {
-            "player_id": "4034",
-            "full_name": "Derrick Henry",
-            "position": "RB",
-            "team": "BAL",
-        },
-    ]
+    try:
+        if platform == "sleeper":
+            from src.adapters.sleeper_league_adapter import SleeperLeagueAdapter
 
-    available_players = [
-        {"player_id": "8111", "full_name": "Josh Allen", "position": "QB", "team": "BUF"},
-    ]
+            adapter = SleeperLeagueAdapter()
+            # Get current week
+            data_dir = Path("data/historical")
+            season = 2025
+            week_dirs = sorted([d for d in data_dir.glob(f"season={season}/week=*") if d.is_dir()])
+            current_week = int(week_dirs[-1].name.split("=")[1]) if week_dirs else 1
 
-    return user_roster, available_players
+            # Fetch league snapshot
+            snapshot = adapter.fetch_snapshot(league_id, current_week)
+
+            # Find user's roster
+            user_roster_obj = next((r for r in snapshot.rosters if r.team_id == user_team_id), None)
+
+            if user_roster_obj:
+                user_roster = [{"player_id": player_id, "position": "", "team": ""}
+                              for player_id in user_roster_obj.all_players]
+            else:
+                user_roster = []
+
+            # All rostered players across all teams
+            all_rostered = set()
+            for roster in snapshot.rosters:
+                all_rostered.update(roster.all_players)
+
+            # Load all players from Feature 003 to determine available players
+            player_stats = _load_player_stats_from_feature_003()
+            available_players = [
+                {"player_id": p["player_id"], "full_name": p["full_name"],
+                 "position": p["position"], "team": p["team"]}
+                for p in player_stats
+                if p["player_id"] not in all_rostered
+            ]
+
+            return user_roster, available_players
+
+        elif platform == "espn":
+            from src.adapters.espn_league_adapter import ESPNLeagueAdapter
+            from src.models.user_config import UserLeagueConfig
+
+            # Load ESPN credentials from database
+            # For now, return empty lists - would need credentials from user_league_configs
+            return [], []
+
+    except Exception as e:
+        # Fallback to empty lists if Feature 004 clients fail
+        return [], []
 
 
 def _fetch_league_teams_data(
@@ -411,31 +457,76 @@ def _fetch_league_teams_data(
     Fetch league teams data using Feature 004 clients.
 
     Returns (user_roster, league_teams).
-    Mock implementation for now.
     """
-    # TODO: Use Feature 004 clients
-    user_roster = [
-        {
-            "player_id": "4034",
-            "full_name": "Derrick Henry",
-            "position": "RB",
-            "team": "BAL",
-        },
-    ]
+    try:
+        if platform == "sleeper":
+            from src.adapters.sleeper_league_adapter import SleeperLeagueAdapter
 
-    league_teams = [
-        {
-            "team_id": "team_2",
-            "team_name": "Team Awesome",
-            "roster": [
-                {
-                    "player_id": "8111",
-                    "full_name": "Josh Allen",
-                    "position": "QB",
-                    "team": "BUF",
-                },
-            ],
-        },
-    ]
+            adapter = SleeperLeagueAdapter()
+            # Get current week
+            data_dir = Path("data/historical")
+            season = 2025
+            week_dirs = sorted([d for d in data_dir.glob(f"season={season}/week=*") if d.is_dir()])
+            current_week = int(week_dirs[-1].name.split("=")[1]) if week_dirs else 1
 
-    return user_roster, league_teams
+            # Fetch league snapshot
+            snapshot = adapter.fetch_snapshot(league_id, current_week)
+
+            # Build user roster
+            user_roster_obj = next((r for r in snapshot.rosters if r.team_id == user_team_id), None)
+            if user_roster_obj:
+                # Load player details from Feature 003
+                player_stats = _load_player_stats_from_feature_003()
+                player_lookup = {p["player_id"]: p for p in player_stats}
+
+                user_roster = []
+                for player_id in user_roster_obj.all_players:
+                    player_info = player_lookup.get(player_id, {})
+                    user_roster.append({
+                        "player_id": player_id,
+                        "full_name": player_info.get("full_name", "Unknown"),
+                        "position": player_info.get("position", ""),
+                        "team": player_info.get("team", ""),
+                    })
+            else:
+                user_roster = []
+
+            # Build league teams list
+            league_teams = []
+            player_stats = _load_player_stats_from_feature_003()
+            player_lookup = {p["player_id"]: p for p in player_stats}
+
+            for team in snapshot.teams:
+                # Find corresponding roster
+                roster = next((r for r in snapshot.rosters if r.team_id == team.team_id), None)
+                if not roster:
+                    continue
+
+                team_roster = []
+                for player_id in roster.all_players:
+                    player_info = player_lookup.get(player_id, {})
+                    team_roster.append({
+                        "player_id": player_id,
+                        "full_name": player_info.get("full_name", "Unknown"),
+                        "position": player_info.get("position", ""),
+                        "team": player_info.get("team", ""),
+                    })
+
+                league_teams.append({
+                    "team_id": team.team_id,
+                    "team_name": team.name,
+                    "roster": team_roster,
+                })
+
+            return user_roster, league_teams
+
+        elif platform == "espn":
+            from src.adapters.espn_league_adapter import ESPNLeagueAdapter
+
+            # Load ESPN credentials from database
+            # For now, return empty lists - would need credentials from user_league_configs
+            return [], []
+
+    except Exception as e:
+        # Fallback to empty lists if Feature 004 clients fail
+        return [], []

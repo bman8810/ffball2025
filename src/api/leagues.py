@@ -54,6 +54,41 @@ def _decrypt_credentials(encrypted: str, platform: str) -> dict:
         return ESPNCredentials(**credentials_dict).model_dump()
 
 
+def _fetch_league_name(platform: str, league_id: str, credentials) -> str:
+    """Fetch league name from platform API using Feature 004 clients."""
+    try:
+        if platform == "sleeper":
+            from src.services.sleeper_league_client import SleeperLeagueClient
+
+            client = SleeperLeagueClient()
+            league_meta = client.get_league_metadata(league_id)
+            return league_meta.get("name", f"Sleeper League {league_id}")
+
+        elif platform == "espn":
+            from src.services.espn_league_client import ESPNLeagueClient
+
+            if isinstance(credentials, ESPNCredentials):
+                client = ESPNLeagueClient()
+                # ESPN requires year - use current year
+                from datetime import datetime
+                year = datetime.now().year
+
+                league = client.get_league(
+                    league_id=int(league_id),
+                    year=year,
+                    espn_s2=credentials.espn_s2,
+                    swid=credentials.swid
+                )
+
+                return league.settings.name if hasattr(league.settings, 'name') else f"ESPN League {league_id}"
+
+    except Exception as e:
+        # Fallback to generic name if API fetch fails
+        return f"{platform.upper()} League {league_id}"
+
+    return f"{platform.upper()} League {league_id}"
+
+
 @router.get("/leagues")
 async def list_user_leagues(
     user_id: str = Query(
@@ -153,8 +188,8 @@ async def add_user_league(
     credentials_dict = config.credentials.model_dump()
     encrypted_credentials = _encrypt_credentials(credentials_dict)
 
-    # Fetch league name from platform (mock for now - should use Feature 004 clients)
-    league_name = f"{config.platform.upper()} League {config.league_id}"
+    # Fetch league name from platform using Feature 004 clients
+    league_name = _fetch_league_name(config.platform, config.league_id, config.credentials)
 
     try:
         with sqlite3.connect(DB_PATH) as conn:

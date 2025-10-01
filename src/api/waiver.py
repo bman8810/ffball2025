@@ -335,10 +335,38 @@ async def get_scoring_configuration(
 
     Returns default weights if user has not customized.
     """
-    # TODO: Load from database
-    # For now, return default configuration
-    default_config = ScoringConfiguration(user_id=user_id)
+    from src.lib.database_init import DB_PATH
+    import sqlite3
 
+    # Try to load from database
+    if DB_PATH.exists():
+        with sqlite3.connect(DB_PATH) as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT opportunity_weight_pct, efficiency_weight_pct, schedule_weight_pct,
+                       trend_weight_pct, positional_need_weight_pct, is_custom
+                FROM user_scoring_configs
+                WHERE user_id = ? AND league_id IS NULL
+                ORDER BY updated_at DESC
+                LIMIT 1
+                """,
+                (user_id,),
+            )
+            row = cursor.fetchone()
+            if row:
+                return ScoringConfigResponse(
+                    user_id=user_id,
+                    opportunity_weight_pct=row[0],
+                    efficiency_weight_pct=row[1],
+                    schedule_weight_pct=row[2],
+                    trend_weight_pct=row[3],
+                    positional_need_weight_pct=row[4],
+                    is_custom=bool(row[5])
+                )
+
+    # Return default if not found
+    default_config = ScoringConfiguration(user_id=user_id)
     return ScoringConfigResponse(
         user_id=default_config.user_id,
         opportunity_weight_pct=default_config.opportunity_weight_pct,
@@ -374,7 +402,30 @@ async def update_scoring_configuration(
         positional_need_weight_pct=positional_need_weight_pct
     )
 
-    # TODO: Store in database
+    # Store in database
+    from src.lib.database_init import DB_PATH
+    import sqlite3
+    import uuid
+    from datetime import datetime
+
+    with sqlite3.connect(DB_PATH) as conn:
+        cursor = conn.cursor()
+        config_id = f"scoring_{uuid.uuid4().hex[:12]}"
+        now = datetime.utcnow().isoformat()
+
+        cursor.execute(
+            """
+            INSERT OR REPLACE INTO user_scoring_configs
+            (id, user_id, league_id, opportunity_weight_pct, efficiency_weight_pct,
+             schedule_weight_pct, trend_weight_pct, positional_need_weight_pct,
+             is_custom, created_at, updated_at)
+            VALUES (?, ?, NULL, ?, ?, ?, ?, ?, TRUE, ?, ?)
+            """,
+            (config_id, user_id, config.opportunity_weight_pct, config.efficiency_weight_pct,
+             config.schedule_weight_pct, config.trend_weight_pct, config.positional_need_weight_pct,
+             now, now),
+        )
+        conn.commit()
 
     return ScoringConfigResponse(
         user_id=config.user_id,
@@ -397,7 +448,18 @@ async def reset_scoring_configuration(
     # Create default configuration
     default_config = ScoringConfiguration(user_id=user_id)
 
-    # TODO: Delete custom config from database
+    # Delete custom config from database
+    from src.lib.database_init import DB_PATH
+    import sqlite3
+
+    if DB_PATH.exists():
+        with sqlite3.connect(DB_PATH) as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "DELETE FROM user_scoring_configs WHERE user_id = ? AND league_id IS NULL",
+                (user_id,),
+            )
+            conn.commit()
 
     return ScoringConfigResponse(
         user_id=default_config.user_id,
@@ -430,9 +492,40 @@ async def get_scoring_weights(
     league_id: Optional[str] = Query(None, description="League-specific config")
 ) -> ScoringWeightsResponse:
     """Get user's scoring configuration weights (contract-compliant endpoint)."""
-    # TODO: Load from database
-    config = ScoringConfiguration(user_id=user_id, league_id=league_id)
+    from src.lib.database_init import DB_PATH
+    import sqlite3
 
+    # Try to load from database
+    if DB_PATH.exists():
+        with sqlite3.connect(DB_PATH) as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT opportunity_weight_pct, efficiency_weight_pct, schedule_weight_pct,
+                       trend_weight_pct, positional_need_weight_pct, is_custom, updated_at
+                FROM user_scoring_configs
+                WHERE user_id = ? AND (league_id = ? OR (league_id IS NULL AND ? IS NULL))
+                ORDER BY updated_at DESC
+                LIMIT 1
+                """,
+                (user_id, league_id, league_id),
+            )
+            row = cursor.fetchone()
+            if row:
+                return ScoringWeightsResponse(
+                    user_id=user_id,
+                    league_id=league_id,
+                    opportunity_weight_pct=row[0],
+                    efficiency_weight_pct=row[1],
+                    schedule_weight_pct=row[2],
+                    trend_weight_pct=row[3],
+                    positional_need_weight_pct=row[4],
+                    is_custom=bool(row[5]),
+                    updated_at=row[6]
+                )
+
+    # Return defaults
+    config = ScoringConfiguration(user_id=user_id, league_id=league_id)
     return ScoringWeightsResponse(
         user_id=config.user_id,
         league_id=config.league_id,
@@ -488,7 +581,30 @@ async def put_scoring_weights(
             return JSONResponse(status_code=400, content={"error": clean_msg})
         return JSONResponse(status_code=400, content={"error": error_msg})
 
-    # TODO: Store in database
+    # Store in database
+    from src.lib.database_init import DB_PATH
+    import sqlite3
+    import uuid
+    from datetime import datetime
+
+    with sqlite3.connect(DB_PATH) as conn:
+        cursor = conn.cursor()
+        config_id = f"scoring_{uuid.uuid4().hex[:12]}"
+        now = datetime.utcnow().isoformat()
+
+        cursor.execute(
+            """
+            INSERT OR REPLACE INTO user_scoring_configs
+            (id, user_id, league_id, opportunity_weight_pct, efficiency_weight_pct,
+             schedule_weight_pct, trend_weight_pct, positional_need_weight_pct,
+             is_custom, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, TRUE, ?, ?)
+            """,
+            (config_id, user_id, weights.league_id, config.opportunity_weight_pct,
+             config.efficiency_weight_pct, config.schedule_weight_pct, config.trend_weight_pct,
+             config.positional_need_weight_pct, now, now),
+        )
+        conn.commit()
 
     return ScoringWeightsResponse(
         user_id=config.user_id,
@@ -499,7 +615,7 @@ async def put_scoring_weights(
         trend_weight_pct=config.trend_weight_pct,
         positional_need_weight_pct=config.positional_need_weight_pct,
         is_custom=config.is_custom,
-        updated_at=config.updated_at.isoformat() if config.updated_at else None
+        updated_at=now
     )
 
 
@@ -511,7 +627,24 @@ async def post_reset_scoring_weights(
     """Reset scoring weights to defaults (contract-compliant endpoint)."""
     config = ScoringConfiguration(user_id=user_id, league_id=league_id)
 
-    # TODO: Delete custom config from database
+    # Delete custom config from database
+    from src.lib.database_init import DB_PATH
+    import sqlite3
+
+    if DB_PATH.exists():
+        with sqlite3.connect(DB_PATH) as conn:
+            cursor = conn.cursor()
+            if league_id:
+                cursor.execute(
+                    "DELETE FROM user_scoring_configs WHERE user_id = ? AND league_id = ?",
+                    (user_id, league_id),
+                )
+            else:
+                cursor.execute(
+                    "DELETE FROM user_scoring_configs WHERE user_id = ? AND league_id IS NULL",
+                    (user_id,),
+                )
+            conn.commit()
 
     return ScoringWeightsResponse(
         user_id=config.user_id,
