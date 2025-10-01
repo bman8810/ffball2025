@@ -89,7 +89,7 @@ export const useConfigStore = create<ConfigStore>((set, get) => ({
     set({ loading: true, error: null });
 
     try {
-      const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8001';
+      const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8002';
       const response = await fetch(`${API_BASE}/api/config/scoring-weights/${config.user_id}`, {
         method: 'PUT',
         headers: {

@@ -29,6 +29,8 @@ app.add_middleware(
         "http://127.0.0.1:3000",
         "http://localhost:3001",  # Frontend on port 3001
         "http://127.0.0.1:3001",
+        "http://localhost:3002",  # Frontend on port 3002
+        "http://127.0.0.1:3002",
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -75,7 +77,7 @@ if __name__ == "__main__":
     uvicorn.run(
         "src.main:app",
         host="0.0.0.0",
-        port=8001,  # Using 8001 to avoid conflict with other apps on 8000
+        port=8002,  # Using 8002 to avoid conflicts with apps on 8000/8001
         reload=True,
         log_level="info",
     )
