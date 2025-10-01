@@ -152,6 +152,19 @@ async def get_roster(
     except HTTPException:
         player_stats_df = pd.DataFrame()
 
+    # Helper function to safely convert values handling NaN
+    def safe_float(value, default=0.0):
+        """Convert to float, handling NaN and None."""
+        if pd.isna(value) or value is None:
+            return default
+        return float(value)
+
+    def safe_int(value, default=0):
+        """Convert to int, handling NaN and None."""
+        if pd.isna(value) or value is None:
+            return default
+        return int(float(value))
+
     # Helper function to build player response
     def build_player_response(player_id: str, position: str) -> PlayerResponse:
         # Find player stats
@@ -164,17 +177,17 @@ async def get_roster(
                     full_name=str(row.get("player_name", "Unknown")),
                     position=str(row.get("position", position)),
                     nfl_team=str(row.get("team_id", "")),
-                    fantasy_points=float(row.get("fantasy_points_ppr", 0.0)),
-                    projected_points=float(row.get("fantasy_points_ppr", 0.0)),  # Use same for now
+                    fantasy_points=safe_float(row.get("fantasy_points_ppr")),
+                    projected_points=safe_float(row.get("fantasy_points_ppr")),  # Use same for now
                     injury_status="Healthy",
                     stats=PlayerStatsResponse(
-                        passing_yards=float(row.get("passing_yards", 0) or 0),
-                        passing_tds=int(row.get("passing_tds", 0) or 0),
-                        rushing_yards=float(row.get("rushing_yards", 0) or 0),
-                        rushing_tds=int(row.get("rushing_tds", 0) or 0),
-                        receptions=int(row.get("receptions", 0) or 0),
-                        receiving_yards=float(row.get("receiving_yards", 0) or 0),
-                        receiving_tds=int(row.get("receiving_tds", 0) or 0),
+                        passing_yards=safe_float(row.get("passing_yards")),
+                        passing_tds=safe_int(row.get("passing_tds")),
+                        rushing_yards=safe_float(row.get("rushing_yards")),
+                        rushing_tds=safe_int(row.get("rushing_tds")),
+                        receptions=safe_int(row.get("receptions")),
+                        receiving_yards=safe_float(row.get("receiving_yards")),
+                        receiving_tds=safe_int(row.get("receiving_tds")),
                     )
                 )
 
@@ -225,7 +238,7 @@ async def get_roster(
 
     return RosterResponse(
         team_id=team.team_id,
-        team_name=team.team_name,
+        team_name=team.name,
         starters=starters_slots,
         bench=bench_slots,
         ir=ir_slots if ir_slots else None,
@@ -326,6 +339,19 @@ async def get_waiver_wire(
     # Paginate
     paginated_df = available_df.iloc[offset:offset + limit]
 
+    # Helper functions for safe value conversion
+    def safe_float(value, default=0.0):
+        """Convert to float, handling NaN and None."""
+        if pd.isna(value) or value is None:
+            return default
+        return float(value)
+
+    def safe_int(value, default=0):
+        """Convert to int, handling NaN and None."""
+        if pd.isna(value) or value is None:
+            return default
+        return int(float(value))
+
     # Build player responses
     players = []
     for _, row in paginated_df.iterrows():
@@ -334,8 +360,8 @@ async def get_waiver_wire(
             full_name=str(row.get("player_name", "Unknown")),
             position=str(row.get("position", "")),
             nfl_team=str(row.get("team_id", "")),
-            fantasy_points=float(row.get("fantasy_points_ppr", 0.0)),
-            projected_points=float(row.get("fantasy_points_ppr", 0.0)),
+            fantasy_points=safe_float(row.get("fantasy_points_ppr")),
+            projected_points=safe_float(row.get("fantasy_points_ppr")),
             injury_status="Healthy",
             availability_status="FreeAgent",  # TODO: Determine waiver status
             waiver_priority=None,
@@ -343,13 +369,13 @@ async def get_waiver_wire(
             trending_direction="stable",
             recommendation_score=None,
             stats=PlayerStatsResponse(
-                passing_yards=float(row.get("passing_yards", 0) or 0),
-                passing_tds=int(row.get("passing_tds", 0) or 0),
-                rushing_yards=float(row.get("rushing_yards", 0) or 0),
-                rushing_tds=int(row.get("rushing_tds", 0) or 0),
-                receptions=int(row.get("receptions", 0) or 0),
-                receiving_yards=float(row.get("receiving_yards", 0) or 0),
-                receiving_tds=int(row.get("receiving_tds", 0) or 0),
+                passing_yards=safe_float(row.get("passing_yards")),
+                passing_tds=safe_int(row.get("passing_tds")),
+                rushing_yards=safe_float(row.get("rushing_yards")),
+                rushing_tds=safe_int(row.get("rushing_tds")),
+                receptions=safe_int(row.get("receptions")),
+                receiving_yards=safe_float(row.get("receiving_yards")),
+                receiving_tds=safe_int(row.get("receiving_tds")),
             )
         ))
 
@@ -396,7 +422,7 @@ async def get_league_stats(
 
         standings.append(TeamStandingResponse(
             team_id=team.team_id,
-            team_name=team.team_name,
+            team_name=team.name,
             wins=team.record.wins,
             losses=team.record.losses,
             ties=team.record.ties,
@@ -417,7 +443,7 @@ async def get_league_stats(
     weekly_leaders = WeeklyLeadersResponse(
         top_scoring_team={
             "team_id": top_team.team_id if top_team else "",
-            "team_name": top_team.team_name if top_team else "",
+            "team_name": top_team.team_name if top_team else "",  # Note: team_name is the response field
             "points": top_team.points_for if top_team else 0.0
         },
         top_scoring_player={
