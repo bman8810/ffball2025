@@ -280,20 +280,85 @@ async def get_waiver_wire(
         raise e
 
     # Load league data to filter out rostered players
-    try:
-        league_data = _load_league_snapshot(league_id)
-    except HTTPException:
-        # If league not found, still return empty list
-        raise
+    snapshot = _load_league_snapshot(league_id)
 
-    # TODO: Filter out rostered players
-    # TODO: Apply position_filter, team_filter, search
-    # TODO: Sort by sort_by and sort_dir
-    # TODO: Paginate with limit and offset
+    # Get all rostered player IDs across all teams
+    rostered_player_ids = set()
+    for roster in snapshot.rosters:
+        rostered_player_ids.update(roster.all_players)
 
-    # Placeholder response
+    # Filter available players (not rostered)
+    available_df = player_stats_df[~player_stats_df["player_id"].isin(rostered_player_ids)].copy()
+
+    # Apply position filter
+    if position_filter:
+        positions = [p.strip() for p in position_filter.split(",")]
+        available_df = available_df[available_df["position"].isin(positions)]
+
+    # Apply team filter
+    if team_filter:
+        teams = [t.strip() for t in team_filter.split(",")]
+        available_df = available_df[available_df["team_id"].isin(teams)]
+
+    # Apply search filter (player name)
+    if search:
+        available_df = available_df[
+            available_df["player_name"].str.contains(search, case=False, na=False)
+        ]
+
+    # Sort by column
+    sort_col_map = {
+        "fantasyPoints": "fantasy_points_ppr",
+        "projectedPoints": "fantasy_points_ppr",  # Use same for now
+        "percentOwned": "fantasy_points_ppr",  # TODO: Add ownership data
+    }
+    sort_col = sort_col_map.get(sort_by, "fantasy_points_ppr")
+
+    if sort_col in available_df.columns:
+        ascending = (sort_dir == "asc")
+        available_df = available_df.sort_values(by=sort_col, ascending=ascending)
+
+    # Calculate pagination
+    total_count = len(available_df)
+    page = (offset // limit) + 1
+    has_more = (offset + limit) < total_count
+
+    # Paginate
+    paginated_df = available_df.iloc[offset:offset + limit]
+
+    # Build player responses
+    players = []
+    for _, row in paginated_df.iterrows():
+        players.append(WaiverPlayerResponse(
+            player_id=str(row.get("player_id", "")),
+            full_name=str(row.get("player_name", "Unknown")),
+            position=str(row.get("position", "")),
+            nfl_team=str(row.get("team_id", "")),
+            fantasy_points=float(row.get("fantasy_points_ppr", 0.0)),
+            projected_points=float(row.get("fantasy_points_ppr", 0.0)),
+            injury_status="Healthy",
+            availability_status="FreeAgent",  # TODO: Determine waiver status
+            waiver_priority=None,
+            percent_owned=50.0,  # TODO: Get real ownership data
+            trending_direction="stable",
+            recommendation_score=None,
+            stats=PlayerStatsResponse(
+                passing_yards=float(row.get("passing_yards", 0) or 0),
+                passing_tds=int(row.get("passing_tds", 0) or 0),
+                rushing_yards=float(row.get("rushing_yards", 0) or 0),
+                rushing_tds=int(row.get("rushing_tds", 0) or 0),
+                receptions=int(row.get("receptions", 0) or 0),
+                receiving_yards=float(row.get("receiving_yards", 0) or 0),
+                receiving_tds=int(row.get("receiving_tds", 0) or 0),
+            )
+        ))
+
     return WaiverWireResponse(
-        players=[], total_count=0, page=1, page_size=limit, has_more=False
+        players=players,
+        total_count=total_count,
+        page=page,
+        page_size=limit,
+        has_more=has_more
     )
 
 
