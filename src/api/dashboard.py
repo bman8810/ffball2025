@@ -71,29 +71,42 @@ def _load_player_stats() -> pd.DataFrame:
         )
 
 
-def _load_league_snapshot(league_id: str) -> dict:
+def _load_league_snapshot(league_id: str, week: Optional[int] = None):
     """
     Load league snapshot from Feature 004.
 
     Args:
         league_id: League identifier
+        week: NFL week number (defaults to current week)
+
+    Returns:
+        LeagueSnapshot: Complete league snapshot
 
     Raises:
         HTTPException: 404 if league not found, 500 if data loading fails
     """
     try:
-        # TODO: Implement with Feature 004 SleeperLeagueAdapter
-        # For now, raise 404 to make contract tests work
+        from src.adapters.sleeper_league_adapter import SleeperLeagueAdapter
+        from src.models.league_snapshot import LeagueSnapshot
+
+        # Default to week 4 if not specified (current week in season)
+        if week is None:
+            week = 4
+
+        adapter = SleeperLeagueAdapter()
+        snapshot = adapter.fetch_snapshot(league_id, week)
+        return snapshot
+    except HTTPException:
+        raise
+    except ValueError as e:
         raise HTTPException(
             status_code=404,
             detail=f"League not found: {league_id}"
         )
-    except HTTPException:
-        raise
     except Exception as e:
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to load roster data: {str(e)}"
+            detail=f"Failed to load league data: {str(e)}"
         )
 
 
@@ -115,24 +128,110 @@ async def get_roster(
         RosterResponse with team roster data
 
     Raises:
-        HTTPException: 404 if league not found, 500 if data loading fails
+        HTTPException: 404 if league not found or team not found, 500 if data loading fails
     """
     # Add rate limiting headers
     _add_rate_limit_headers(response)
 
-    # Load league data
-    league_data = _load_league_snapshot(league_id)
+    # Load league snapshot
+    snapshot = _load_league_snapshot(league_id)
+
+    # Find the team
+    team = next((t for t in snapshot.teams if t.team_id == user_team_id), None)
+    if not team:
+        raise HTTPException(status_code=404, detail=f"Team not found: {user_team_id}")
+
+    # Find the roster
+    roster = next((r for r in snapshot.rosters if r.team_id == user_team_id), None)
+    if not roster:
+        raise HTTPException(status_code=404, detail=f"Roster not found for team: {user_team_id}")
 
     # Load player stats
     try:
         player_stats_df = _load_player_stats()
     except HTTPException:
-        # If no stats available, return empty roster
         player_stats_df = pd.DataFrame()
 
-    # TODO: Implement roster logic using league_data and player_stats_df
-    # For now, this will raise 404 from _load_league_snapshot
-    pass
+    # Helper function to build player response
+    def build_player_response(player_id: str, position: str) -> PlayerResponse:
+        # Find player stats
+        if not player_stats_df.empty and "player_id" in player_stats_df.columns:
+            player_row = player_stats_df[player_stats_df["player_id"] == player_id]
+            if not player_row.empty:
+                row = player_row.iloc[0]
+                return PlayerResponse(
+                    player_id=player_id,
+                    full_name=str(row.get("player_name", "Unknown")),
+                    position=str(row.get("position", position)),
+                    nfl_team=str(row.get("team_id", "")),
+                    fantasy_points=float(row.get("fantasy_points_ppr", 0.0)),
+                    projected_points=float(row.get("fantasy_points_ppr", 0.0)),  # Use same for now
+                    injury_status="Healthy",
+                    stats=PlayerStatsResponse(
+                        passing_yards=float(row.get("passing_yards", 0) or 0),
+                        passing_tds=int(row.get("passing_tds", 0) or 0),
+                        rushing_yards=float(row.get("rushing_yards", 0) or 0),
+                        rushing_tds=int(row.get("rushing_tds", 0) or 0),
+                        receptions=int(row.get("receptions", 0) or 0),
+                        receiving_yards=float(row.get("receiving_yards", 0) or 0),
+                        receiving_tds=int(row.get("receiving_tds", 0) or 0),
+                    )
+                )
+
+        # Return placeholder if no stats found
+        return PlayerResponse(
+            player_id=player_id,
+            full_name=f"Player {player_id}",
+            position=position or "FLEX",
+            nfl_team="",
+            fantasy_points=0.0,
+            projected_points=0.0,
+            injury_status="Healthy",
+            stats=PlayerStatsResponse()
+        )
+
+    # Build roster slots for starters
+    starters_slots = []
+    for slot in roster.slots:
+        if slot.designation == "starter":
+            starters_slots.append(RosterSlotResponse(
+                position=slot.position or "FLEX",
+                player=build_player_response(slot.player_id, slot.position),
+                is_locked=False
+            ))
+
+    # Build roster slots for bench
+    bench_slots = []
+    for slot in roster.slots:
+        if slot.designation == "bench":
+            bench_slots.append(RosterSlotResponse(
+                position="BN",
+                player=build_player_response(slot.player_id, slot.position),
+                is_locked=False
+            ))
+
+    # Build roster slots for IR (if any)
+    ir_slots = []
+    for slot in roster.slots:
+        if slot.designation == "ir":
+            ir_slots.append(RosterSlotResponse(
+                position="IR",
+                player=build_player_response(slot.player_id, slot.position),
+                is_locked=False
+            ))
+
+    # Calculate total points from weekly scores
+    team_score = next((ws.points for ws in snapshot.weekly_scores if ws.team_id == user_team_id), 0.0)
+
+    return RosterResponse(
+        team_id=team.team_id,
+        team_name=team.team_name,
+        starters=starters_slots,
+        bench=bench_slots,
+        ir=ir_slots if ir_slots else None,
+        total_points=team_score,
+        weekly_rank=0  # TODO: Calculate rank from standings
+    )
 
 
 @router.get("/waiver-wire", response_model=WaiverWireResponse)
