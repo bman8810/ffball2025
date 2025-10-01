@@ -24,7 +24,7 @@ interface WaiverFiltersProps {
 // Constants
 // ============================================================================
 
-const POSITIONS = ['QB', 'RB', 'WR', 'TE'];
+const POSITIONS = ['QB', 'RB', 'WR', 'TE', 'FLEX', 'K', 'DEF'];
 const PRIORITIES = ['High', 'Medium', 'Low'];
 
 // ============================================================================

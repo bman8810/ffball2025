@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 # Feature 005 router temporarily disabled - missing dependencies
 # from src.api.recommendations import router as recommendations_router
-# from src.api.leagues import router as leagues_router
+from src.api.leagues import router as leagues_router  # Feature 004 (enabled for Feature 006)
 from src.api.waiver import router as waiver_router, config_router  # Feature 006
 
 # Create FastAPI app
@@ -39,7 +39,7 @@ app.add_middleware(
 
 # Include API routers
 # app.include_router(recommendations_router)  # Feature 005 (disabled - missing dependencies)
-# app.include_router(leagues_router)  # Feature 004 (disabled - missing dependencies)
+app.include_router(leagues_router)  # Feature 004: League Configuration (enabled for Feature 006)
 app.include_router(waiver_router)  # Feature 006: Enhanced Waiver Wire
 app.include_router(config_router)  # Feature 006: Scoring Configuration
 

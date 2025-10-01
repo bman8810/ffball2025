@@ -492,3 +492,4 @@ async def post_reset_scoring_weights(
         is_custom=config.is_custom,
         updated_at=config.updated_at.isoformat() if config.updated_at else None
     )
+
