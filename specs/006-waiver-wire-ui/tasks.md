@@ -225,7 +225,7 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 
 ## Phase 3.7: Frontend Components
 
-### T019 [P]: Create WaiverRecommendationCard component
+### T019 [X] [P]: Create WaiverRecommendationCard component
 **File**: `frontend/src/components/WaiverRecommendationCard.tsx`
 **Description**: Player recommendation card with collapsed/expanded states
 - Props: `recommendation: WaiverRecommendation`, `isExpanded: boolean`, `onToggle: () => void`
@@ -235,7 +235,7 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 - Show "Monitor" indicator if `is_monitor_candidate`
 - Reference: `quickstart.md` Step 10
 
-### T020 [P]: Create WaiverFilters component
+### T020 [X] [P]: Create WaiverFilters component
 **File**: `frontend/src/components/WaiverFilters.tsx`
 **Description**: Position and priority filter controls
 - Position checkboxes: QB, RB, WR, TE
@@ -244,7 +244,7 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 - Display active filter count
 - Reference: spec.md FR-023, FR-024
 
-### T021 [P]: Create WaiverSorting component
+### T021 [X] [P]: Create WaiverSorting component
 **File**: `frontend/src/components/WaiverSorting.tsx`
 **Description**: Sort order dropdown
 - Options: Recommendation Score, Opportunity Score, Projected Points, Trend Score, Player Name
@@ -252,7 +252,7 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 - Display current sort selection
 - Reference: spec.md FR-025
 
-### T022 [P]: Create BreakoutBadge component
+### T022 [X] [P]: Create BreakoutBadge component
 **File**: `frontend/src/components/BreakoutBadge.tsx`
 **Description**: Breakout alert badge with tooltip
 - Display "🚨 Breakout Alert" badge
@@ -260,7 +260,7 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 - Conditional rendering based on `is_breakout_candidate`
 - Reference: spec.md FR-016
 
-### T023 [P]: Create ScheduleDisplay component
+### T023 [X] [P]: Create ScheduleDisplay component
 **File**: `frontend/src/components/ScheduleDisplay.tsx`
 **Description**: 4-week opponent schedule display
 - Props: `schedule: Schedule`
@@ -270,7 +270,7 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 - Display overall schedule_strength_score
 - Reference: spec.md FR-018-FR-022
 
-### T024 [P]: Create ScoringWeightsEditor component
+### T024 [X] [P]: Create ScoringWeightsEditor component
 **File**: `frontend/src/components/ScoringWeightsEditor.tsx`
 **Description**: Scoring weight configuration sliders
 - Props: `config: ScoringConfiguration`, `onSave: (config) => void`
@@ -280,7 +280,7 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 - "Reset to Defaults" button
 - Reference: spec.md FR-008a-f, Scenario 6
 
-### T025: Create waiver-wire page
+### T025 [X]: Create waiver-wire page
 **File**: `frontend/src/pages/waiver-wire.tsx`
 **Description**: Main waiver wire recommendations page
 - Integrate WaiverRecommendationCard, WaiverFilters, WaiverSorting components
@@ -297,7 +297,7 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 
 ## Phase 3.8: Frontend State Management
 
-### T026 [P]: Create waiverStore (Zustand)
+### T026 [X] [P]: Create waiverStore (Zustand)
 **File**: `frontend/src/stores/waiverStore.ts`
 **Description**: Global state for recommendations, filters, sorting
 - State: `recommendations[]`, `filters: {positions, priorities}`, `sortBy`, `loading`, `lastUpdated`
@@ -305,7 +305,7 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 - Persist `lastUpdated` timestamp for staleness checks
 - Reference: `research.md` section 4
 
-### T027 [P]: Create configStore (Zustand)
+### T027 [X] [P]: Create configStore (Zustand)
 **File**: `frontend/src/stores/configStore.ts`
 **Description**: Global state for scoring configuration
 - State: `scoringWeights: ScoringConfiguration`, `isCustom`
