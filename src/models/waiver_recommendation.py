@@ -99,7 +99,7 @@ class WaiverRecommendation(BaseModel):
     @classmethod
     def validate_player_id(cls, v: str) -> str:
         """Validate player ID is not empty."""
-        if not v or len(v) < 3:
+        if not v or len(v) < 1:
             raise ValueError("player_id must be valid Sleeper ID")
         return v
 

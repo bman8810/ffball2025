@@ -4,6 +4,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import List, Literal, Optional
 import pandas as pd
+import numpy as np
 
 from fastapi import APIRouter, Query, HTTPException
 from fastapi.responses import JSONResponse
@@ -21,6 +22,23 @@ from src.services.schedule_analyzer import ScheduleAnalyzer
 # Create routers for both paths (waiver and config)
 router = APIRouter(prefix="/api/waiver", tags=["waiver"])
 config_router = APIRouter(prefix="/api/config", tags=["config"])
+
+# Feature 005 compatibility router (for frontend that expects /api/v1/recommendations/waiver)
+v1_router = APIRouter(prefix="/api/v1/recommendations", tags=["recommendations"])
+
+
+def safe_float(value) -> Optional[float]:
+    """Convert value to float, returning None for NaN/None values."""
+    if value is None or (isinstance(value, float) and np.isnan(value)):
+        return None
+    return float(value)
+
+
+def safe_int(value) -> Optional[int]:
+    """Convert value to int, returning None for NaN/None values."""
+    if value is None or (isinstance(value, float) and np.isnan(value)):
+        return None
+    return int(value)
 
 
 class WaiverRecommendationsResponse(BaseModel):
@@ -110,7 +128,22 @@ async def get_waiver_recommendations(
         recommendations = []
 
         for _, row in df_current.iterrows():
+            # Skip players with missing required data
             player_pos = row.get("position", "")
+            player_team = row.get("team_id", "")  # Note: column is team_id, not team
+            player_name = row.get("player_name", "")
+
+            # Skip invalid data
+            if not player_pos or pd.isna(player_pos):
+                continue
+            if not player_team or pd.isna(player_team):
+                continue
+            if not player_name or pd.isna(player_name):
+                continue
+
+            # Skip non-fantasy positions (defensive players, offensive linemen, etc.)
+            if player_pos not in ["QB", "RB", "WR", "TE", "K", "DEF"]:
+                continue
 
             # Apply position filter
             if position and player_pos not in position.split(","):
@@ -121,26 +154,26 @@ async def get_waiver_recommendations(
             if min_snap_pct and snap_pct < min_snap_pct:
                 continue
 
-            # Calculate opportunity metrics
+            # Calculate opportunity metrics (use safe_float/safe_int to handle NaN)
             opp_metrics = OpportunityMetrics(
                 player_id=str(row.get("player_id", "")),
                 season=season,
                 week=current_week,
-                targets_per_game=row.get("targets"),
-                carries_per_game=row.get("carries"),
-                snap_count=row.get("snap_count"),
-                snap_percentage=snap_pct,
-                target_share=row.get("target_share"),
-                touch_share=row.get("touch_share"),
-                red_zone_touches=row.get("red_zone_touches"),
-                red_zone_targets=row.get("red_zone_targets"),
+                targets_per_game=safe_float(row.get("targets")),
+                carries_per_game=safe_float(row.get("carries")),
+                snap_count=safe_int(row.get("snap_count")),
+                snap_percentage=safe_float(snap_pct),
+                target_share=safe_float(row.get("target_share")),
+                touch_share=safe_float(row.get("touch_share")),
+                red_zone_touches=safe_int(row.get("red_zone_touches")),
+                red_zone_targets=safe_int(row.get("red_zone_targets")),
                 opportunity_score=scorer.calculate_opportunity_score(
                     position=player_pos,
-                    targets=row.get("targets"),
-                    carries=row.get("carries"),
-                    snap_pct=snap_pct,
-                    target_share=row.get("target_share"),
-                    redzone_touches=row.get("red_zone_touches", 0)
+                    targets=row.get("targets", 0) if pd.notna(row.get("targets")) else 0,
+                    carries=row.get("carries", 0) if pd.notna(row.get("carries")) else 0,
+                    snap_pct=snap_pct if pd.notna(snap_pct) else 0,
+                    target_share=row.get("target_share", 0) if pd.notna(row.get("target_share")) else 0,
+                    redzone_touches=row.get("red_zone_touches", 0) if pd.notna(row.get("red_zone_touches")) else 0
                 )
             )
 
@@ -189,12 +222,11 @@ async def get_waiver_recommendations(
             )
 
             # Get schedule strength
-            player_team = row.get("team", "")
             schedule = schedule_analyzer.get_player_schedule(
                 player_team=player_team,
                 position=player_pos,
                 current_week=current_week,
-                weeks=4
+                weeks_ahead=4
             )
 
             # Calculate overall recommendation score
@@ -493,3 +525,61 @@ async def post_reset_scoring_weights(
         updated_at=config.updated_at.isoformat() if config.updated_at else None
     )
 
+# ============================================================================
+# Feature 005 Compatibility Endpoints (v1 API)
+# ============================================================================
+
+@v1_router.get("/waiver")
+async def get_v1_waiver_recommendations(
+    league_id: str,
+    platform: str = "sleeper",
+    user_team_id: str = "default_team",
+    max_results: int = 10,
+    force_refresh: bool = False
+):
+    """
+    Feature 005 compatibility endpoint for waiver recommendations.
+
+    Adapts Feature 006 waiver endpoint to Feature 005 API format.
+    """
+    # Map v1 parameters to Feature 006 parameters
+    user_id = user_team_id if user_team_id != "default_team" else league_id
+
+    # Call Feature 006 endpoint by calling the original function
+    # Since they're both FastAPI endpoints, we need to forward the actual call
+    return await get_waiver_recommendations(
+        league_id=league_id,
+        user_id=user_id,
+        position=None,
+        min_snap_pct=None,
+        breakout_only=False,
+        sort_by="recommendation_score",
+        limit=max_results
+    )
+
+
+@v1_router.get("/trades")
+async def get_v1_trade_recommendations(
+    league_id: str,
+    platform: str = "sleeper",
+    user_team_id: str = "default_team",
+    max_results: int = 5,
+    force_refresh: bool = False
+):
+    """
+    Feature 005 compatibility stub for trade recommendations.
+
+    Trade recommendations are not implemented in Feature 006.
+    Returns empty list to avoid 404 errors.
+    """
+    return {
+        "recommendations": [],
+        "count": 0,
+        "filters_applied": {
+            "league_id": league_id,
+            "user_id": user_team_id,
+            "platform": platform
+        },
+        "generated_at": datetime.utcnow().isoformat(),
+        "message": "Trade recommendations not yet implemented"
+    }

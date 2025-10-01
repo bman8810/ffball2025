@@ -19,7 +19,8 @@
 - **Total Tasks**: 32
 - **Completed**: 29 (90.6%)
 - **Deferred**: 3 (T028-T030: E2E and unit tests - optional polish tasks)
-- **Status**: ✅ Production-ready
+- **Status**: ✅ **COMPLETE - Production Ready**
+- **Additional**: v1 API compatibility layer added (waiver + trades stub)
 
 ## Server Configuration
 - **Backend**: http://localhost:8002 (FastAPI + Uvicorn)

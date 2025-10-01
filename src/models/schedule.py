@@ -75,7 +75,7 @@ class Schedule(BaseModel):
     player_team: str = Field(
         ..., min_length=2, max_length=3, description="Player's NFL team"
     )
-    position: Literal["QB", "RB", "WR", "TE"] = Field(
+    position: Literal["QB", "RB", "WR", "TE", "K", "DEF"] = Field(
         ..., description="Player position"
     )
 
