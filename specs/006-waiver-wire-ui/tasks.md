@@ -19,7 +19,7 @@
 
 ## Phase 3.1: Setup
 
-### T001: Verify Feature 003 Data Availability
+### T001: [X] Verify Feature 003 Data Availability
 **File**: N/A (verification task)
 **Description**: Confirm Feature 003 Parquet data exists with required fields for opportunity metrics
 ```bash
@@ -36,7 +36,7 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 ## Phase 3.2: Tests First (TDD) ⚠️ MUST COMPLETE BEFORE 3.3
 **CRITICAL: These tests MUST be written and MUST FAIL before ANY implementation**
 
-### T002 [P]: Contract test for waiver recommendations API
+### T002 [X] [P]: Contract test for waiver recommendations API
 **File**: `tests/contract/test_waiver_api_contract.py`
 **Description**: Write contract test for `GET /api/waiver/recommendations` endpoint
 - Assert response schema matches `contracts/waiver_recommendations_api.md`
@@ -44,7 +44,7 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 - Validate all scores are 0-100
 - Test must FAIL (endpoint not implemented yet)
 
-### T003 [P]: Contract test for scoring configuration API
+### T003 [X] [P]: Contract test for scoring configuration API
 **File**: `tests/contract/test_scoring_config_api_contract.py`
 **Description**: Write contract tests for scoring config endpoints
 - `GET /api/config/scoring-weights/{user_id}`: Assert default weights (35/25/20/15/5)
@@ -56,28 +56,28 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 
 ## Phase 3.3: Backend Models (ONLY after tests are failing)
 
-### T004 [P]: Create OpportunityMetrics model
+### T004 [X] [P]: Create OpportunityMetrics model
 **File**: `src/models/opportunity_metrics.py`
 **Description**: Implement Pydantic model for opportunity metrics
 - Fields: `player_id`, `season`, `week`, `targets_per_game`, `carries_per_game`, `snap_percentage`, `target_share`, `red_zone_touches`, `opportunity_score`
 - Validators: snap_percentage ≤1.0, opportunity_score 0-100
 - Reference: `data-model.md` section 1
 
-### T005 [P]: Create PlayerTrend model
+### T005 [X] [P]: Create PlayerTrend model
 **File**: `src/models/player_trend.py`
 **Description**: Implement Pydantic model for player trends
 - Fields: `player_id`, `metric_name`, `previous_value`, `current_value`, `percent_change`, `trend_direction`, `is_breakout`
 - Validators: `week_current > week_previous`, trend_direction based on percent_change thresholds
 - Reference: `data-model.md` section 2
 
-### T006 [P]: Create DefensiveRanking model
+### T006 [X] [P]: Create DefensiveRanking model
 **File**: `src/models/defensive_ranking.py`
 **Description**: Implement Pydantic model for defensive rankings
 - Fields: `defense_team`, `position`, `rank` (1-32), `points_allowed_avg`, `matchup_label`
 - Validators: rank 1-32, matchup_label derived from rank (Tough/Average/Favorable)
 - Reference: `data-model.md` section 3
 
-### T007 [P]: Create Schedule model
+### T007 [X] [P]: Create Schedule model
 **File**: `src/models/schedule.py`
 **Description**: Implement Pydantic models for schedule and matchups
 - `ScheduleMatchup`: `week`, `opponent_team`, `is_bye_week`, `defensive_ranking`, `matchup_label`
@@ -85,7 +85,7 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 - Validators: bye weeks have null opponent/ranking
 - Reference: `data-model.md` section 4
 
-### T008 [P]: Create ScoringConfiguration model
+### T008 [X] [P]: Create ScoringConfiguration model
 **File**: `src/models/scoring_configuration.py`
 **Description**: Implement Pydantic model for scoring weights
 - Fields: 5 weight percentages (opportunity, efficiency, schedule, trend, positional_need), `is_custom`, `updated_at`
@@ -93,7 +93,7 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 - Auto-set `is_custom` flag based on deviation from defaults
 - Reference: `data-model.md` section 5
 
-### T009: Extend WaiverRecommendation model
+### T009 [X]: Extend WaiverRecommendation model
 **File**: `src/models/waiver_recommendation.py` (modify existing from Feature 005)
 **Description**: Add opportunity-based fields to existing model
 - New fields: `opportunity_score`, `efficiency_score`, `schedule_strength_score`, `trend_score`, `priority_level`, `is_breakout_candidate`, `is_monitor_candidate`, `rationale`, `generated_at`, `is_stale`
@@ -105,7 +105,7 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 
 ## Phase 3.4: Backend Services
 
-### T010: Implement WaiverScorer service
+### T010 [X]: Implement WaiverScorer service
 **File**: `src/services/waiver_scorer.py`
 **Description**: Create opportunity-weighted scoring calculations
 - Methods:
@@ -118,7 +118,7 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 
 **Dependencies**: T004-T008 (models)
 
-### T011: Implement BreakoutDetector service
+### T011 [X]: Implement BreakoutDetector service
 **File**: `src/services/breakout_detector.py`
 **Description**: Create breakout detection logic
 - Methods:
@@ -130,7 +130,7 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 
 **Dependencies**: T005 (PlayerTrend model)
 
-### T012: Implement ScheduleAnalyzer service
+### T012 [X]: Implement ScheduleAnalyzer service
 **File**: `src/services/schedule_analyzer.py`
 **Description**: Create schedule strength calculations
 - Methods:
@@ -143,7 +143,7 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 
 **Dependencies**: T006-T007 (DefensiveRanking, Schedule models)
 
-### T013: Create defensive_rankings_asset Dagster asset
+### T013 [X]: Create defensive_rankings_asset Dagster asset
 **File**: `src/assets/defensive_rankings_asset.py`
 **Description**: Dagster asset for defensive ranking calculation and caching
 - Asset name: `defensive_rankings_asset`
@@ -159,7 +159,7 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 
 ## Phase 3.5: Integration Tests
 
-### T014 [P]: Integration test for waiver scoring
+### T014 [X] [P]: Integration test for waiver scoring
 **File**: `tests/integration/test_waiver_scoring_integration.py`
 **Description**: End-to-end test with real Feature 003 data
 - Load player data from Parquet
@@ -170,7 +170,7 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 
 **Dependencies**: T010 (WaiverScorer)
 
-### T015 [P]: Integration test for breakout detection
+### T015 [X] [P]: Integration test for breakout detection
 **File**: `tests/integration/test_breakout_detection_integration.py`
 **Description**: Test breakout detection with real week-over-week data
 - Load 2-3 weeks of Feature 003 data
@@ -181,7 +181,7 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 
 **Dependencies**: T011 (BreakoutDetector)
 
-### T016 [P]: Integration test for schedule analysis
+### T016 [X] [P]: Integration test for schedule analysis
 **File**: `tests/integration/test_schedule_analysis_integration.py`
 **Description**: Test defensive rankings and schedule strength
 - Calculate defensive rankings from Feature 003 stats
@@ -196,8 +196,8 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 
 ## Phase 3.6: Backend API Routes
 
-### T017: Implement waiver recommendations endpoint
-**File**: `src/api/waiver_routes.py`
+### T017 [X]: Implement waiver recommendations endpoint
+**File**: `src/api/waiver.py`
 **Description**: Create `GET /api/waiver/recommendations` endpoint
 - Query params: `league_id`, `user_id`, `position`, `priority`, `sort_by`, `force_refresh`
 - Fetch user's ScoringConfiguration (default if not exists)
@@ -210,12 +210,12 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 
 **Dependencies**: T009-T012 (models, services)
 
-### T018 [P]: Implement scoring configuration endpoints
-**File**: `src/api/config_routes.py`
+### T018 [X] [P]: Implement scoring configuration endpoints
+**File**: `src/api/waiver.py`
 **Description**: Create scoring config CRUD endpoints
-- `GET /api/config/scoring-weights/{user_id}`: Retrieve config (return defaults if not exists)
-- `PUT /api/config/scoring-weights/{user_id}`: Update config (validate weights sum to 100%)
-- `POST /api/config/scoring-weights/{user_id}/reset`: Reset to defaults (35/25/20/15/5)
+- `GET /api/waiver/scoring-config`: Retrieve config (return defaults if not exists)
+- `PUT /api/waiver/scoring-config`: Update config (validate weights sum to 100%)
+- `POST /api/waiver/scoring-config/reset`: Reset to defaults (35/25/20/15/5)
 - Store in SQLite `scoring_configurations` table
 - Reference: `contracts/scoring_configuration_api.md`
 
