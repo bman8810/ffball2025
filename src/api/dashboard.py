@@ -495,5 +495,17 @@ async def get_leagues(
     _add_rate_limit_headers(response)
 
     # TODO: Read from Feature 004 user_league_configs table
-    # For now, return empty list
-    return LeaguesResponse(leagues=[])
+    # For demonstration, return example league configuration
+    # In production, this would query a database table with user's league configs
+
+    example_leagues = [
+        LeagueOptionResponse(
+            league_id="1064592949949526016",  # Example Sleeper league ID
+            league_name="Example League",
+            platform="sleeper",
+            user_team_id="1",
+            is_active=True
+        )
+    ]
+
+    return LeaguesResponse(leagues=example_leagues)
