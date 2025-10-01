@@ -18,7 +18,7 @@ import type { EnhancedWaiverRecommendation } from '../../components/WaiverRecomm
 // Constants
 // ============================================================================
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8001';
 
 // Temporary user/league IDs (would come from auth/context in production)
 const TEST_USER_ID = 'test_user';
