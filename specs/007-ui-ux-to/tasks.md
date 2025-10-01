@@ -41,13 +41,13 @@
 
 ## Phase 3.1: Setup & Dependencies
 
-- [ ] **T001** Install frontend dependencies: `@tanstack/react-query@^5.0.0`, `@tanstack/react-table@^8.10.0`, `@tanstack/react-virtual@^3.0.0` in `frontend/package.json`
+- [x] **T001** Install frontend dependencies: `@tanstack/react-query@^5.0.0`, `@tanstack/react-table@^8.10.0`, `@tanstack/react-virtual@^3.0.0` in `frontend/package.json`
 
-- [ ] **T002** Configure React Query provider in `frontend/src/app/layout.tsx` with 5-minute refetch interval, window focus refetch enabled, and background refetch disabled
+- [x] **T002** Configure React Query provider in `frontend/src/app/layout.tsx` with 5-minute refetch interval, window focus refetch enabled, and background refetch disabled
 
-- [ ] **T003** [P] Create TypeScript type definitions in `frontend/src/types/dashboard.ts` for: `DashboardView`, `RosterData`, `RosterSlot`, `PlayerData`, `WaiverPlayerData`, `LeagueStatisticsData`, `FilterState`, `LeagueOption`
+- [x] **T003** [P] Create TypeScript type definitions in `frontend/src/types/dashboard.ts` for: `DashboardView`, `RosterData`, `RosterSlot`, `PlayerData`, `WaiverPlayerData`, `LeagueStatisticsData`, `FilterState`, `LeagueOption`
 
-- [ ] **T004** [P] Create TypeScript type definitions in `frontend/src/types/league-stats.ts` for: `TeamStanding`, `WeeklyLeaders`, `SeasonLeaders`, `PlayoffPicture`, `HeadToHeadRecord`
+- [x] **T004** [P] Create TypeScript type definitions in `frontend/src/types/league-stats.ts` for: `TeamStanding`, `WeeklyLeaders`, `SeasonLeaders`, `PlayoffPicture`, `HeadToHeadRecord`
 
 ---
 
@@ -55,29 +55,29 @@
 
 **CRITICAL: These tests MUST be written and MUST FAIL before ANY backend implementation**
 
-- [ ] **T005** [P] Contract test GET `/api/dashboard/roster` in `tests/contract/test_dashboard_roster_api.py` - Assert 200 response with team_id, starters[], bench[], ir[] fields; 404 for invalid league_id
+- [x] **T005** [P] Contract test GET `/api/dashboard/roster` in `tests/contract/test_dashboard_roster_api.py` - Assert 200 response with team_id, starters[], bench[], ir[] fields; 404 for invalid league_id
 
-- [ ] **T006** [P] Contract test GET `/api/dashboard/waiver-wire` in `tests/contract/test_dashboard_waiver_wire_api.py` - Assert 200 with players[], total_count, pagination fields; 400 for invalid filters; supports position_filter, team_filter, search, sort_by, sort_dir, limit, offset params
+- [x] **T006** [P] Contract test GET `/api/dashboard/waiver-wire` in `tests/contract/test_dashboard_waiver_wire_api.py` - Assert 200 with players[], total_count, pagination fields; 400 for invalid filters; supports position_filter, team_filter, search, sort_by, sort_dir, limit, offset params
 
-- [ ] **T007** [P] Contract test GET `/api/dashboard/league-stats` in `tests/contract/test_dashboard_league_stats_api.py` - Assert 200 with standings[], weeklyLeaders, seasonLeaders, playoffPicture, headToHead[] fields; 404 for invalid league_id
+- [x] **T007** [P] Contract test GET `/api/dashboard/league-stats` in `tests/contract/test_dashboard_league_stats_api.py` - Assert 200 with standings[], weeklyLeaders, seasonLeaders, playoffPicture, headToHead[] fields; 404 for invalid league_id
 
-- [ ] **T008** [P] Contract test GET `/api/dashboard/leagues` in `tests/contract/test_dashboard_leagues_api.py` - Assert 200 with leagues[] array containing league_id, league_name, platform, user_team_id, is_active fields
+- [x] **T008** [P] Contract test GET `/api/dashboard/leagues` in `tests/contract/test_dashboard_leagues_api.py` - Assert 200 with leagues[] array containing league_id, league_name, platform, user_team_id, is_active fields
 
 ---
 
 ## Phase 3.3: Backend Core Implementation (ONLY after tests are failing)
 
-- [ ] **T009** Create Pydantic request models in `src/models/dashboard_requests.py`: `RosterRequest`, `WaiverWireRequest` with validation rules (league_id min_length=1, limit 1-500, etc.)
+- [x] **T009** Create Pydantic request models in `src/models/dashboard_requests.py`: `RosterRequest`, `WaiverWireRequest` with validation rules (league_id min_length=1, limit 1-500, etc.)
 
-- [ ] **T010** Create Pydantic response models in `src/models/dashboard_responses.py`: `RosterSlotResponse`, `RosterResponse`, `WaiverPlayerResponse`, `LeagueStatsResponse`, `LeagueOptionResponse`
+- [x] **T010** Create Pydantic response models in `src/models/dashboard_responses.py`: `RosterSlotResponse`, `RosterResponse`, `WaiverPlayerResponse`, `LeagueStatsResponse`, `LeagueOptionResponse`
 
-- [ ] **T011** Implement GET `/api/dashboard/roster` endpoint in `src/api/dashboard.py` - Load Feature 004 league snapshot, filter by user_team_id, join with Feature 003 player stats, separate into starters/bench/IR, return RosterResponse
+- [x] **T011** Implement GET `/api/dashboard/roster` endpoint in `src/api/dashboard.py` - Load Feature 004 league snapshot, filter by user_team_id, join with Feature 003 player stats, separate into starters/bench/IR, return RosterResponse
 
-- [ ] **T012** Implement GET `/api/dashboard/waiver-wire` endpoint in `src/api/dashboard.py` - Load Feature 003 player stats for current week, filter out rostered players using Feature 004 data, apply position/team/search filters, sort by specified column, return paginated WaiverPlayerResponse
+- [x] **T012** Implement GET `/api/dashboard/waiver-wire` endpoint in `src/api/dashboard.py` - Load Feature 003 player stats for current week, filter out rostered players using Feature 004 data, apply position/team/search filters, sort by specified column, return paginated WaiverPlayerResponse
 
-- [ ] **T013** Implement GET `/api/dashboard/league-stats` endpoint in `src/api/dashboard.py` - Aggregate Feature 004 league snapshots across all weeks, calculate standings (sorted by wins then points), compute weekly leaders, season leaders, playoff picture, head-to-head records, return LeagueStatsResponse (cache for 5 minutes)
+- [x] **T013** Implement GET `/api/dashboard/league-stats` endpoint in `src/api/dashboard.py` - Aggregate Feature 004 league snapshots across all weeks, calculate standings (sorted by wins then points), compute weekly leaders, season leaders, playoff picture, head-to-head records, return LeagueStatsResponse (cache for 5 minutes)
 
-- [ ] **T014** Implement GET `/api/dashboard/leagues` endpoint in `src/api/dashboard.py` - Read from Feature 004 `user_league_configs` table, return list of LeagueOptionResponse with league_id, league_name, platform, user_team_id, is_active
+- [x] **T014** Implement GET `/api/dashboard/leagues` endpoint in `src/api/dashboard.py` - Read from Feature 004 `user_league_configs` table, return list of LeagueOptionResponse with league_id, league_name, platform, user_team_id, is_active
 
 - [x] **T015** Add error handling in `src/api/dashboard.py` - 404 for league not found, 400 for invalid filters, 500 for data loading failures, include descriptive error messages
 
