@@ -181,11 +181,14 @@ class SleeperEnhancedClient(BaseAPIClient):
                 return cached_result
 
         try:
+            # Fetch player metadata (cached separately for efficiency)
+            player_metadata = self._fetch_player_metadata()
+
             # Fetch raw data from Sleeper API
             raw_data = self._fetch_sleeper_stats(season, week)
 
-            # Transform to enhanced format
-            enhanced_data = self._transform_to_enhanced_format(raw_data, season, week)
+            # Transform to enhanced format (merging stats + metadata)
+            enhanced_data = self._transform_to_enhanced_format(raw_data, season, week, player_metadata)
 
             # Convert to DataFrame
             df = pd.DataFrame(enhanced_data).T  # Transpose to have players as rows
@@ -254,23 +257,93 @@ class SleeperEnhancedClient(BaseAPIClient):
             self.handle_api_error(500, f"Request failed: {str(e)}")
             raise
 
-    def _transform_to_enhanced_format(self, raw_data: Dict[str, Any], season: int, week: int) -> Dict[str, Any]:
+    def _fetch_player_metadata(self) -> Dict[str, Any]:
+        """
+        Fetch player metadata from Sleeper API with caching.
+
+        Returns:
+            Dict mapping player_id to player metadata
+        """
+        # Check cache first (players data changes infrequently)
+        cache_key = "player_metadata"
+        if self.cache_enabled:
+            cached_metadata = self.get_cached_response(cache_key)
+            if cached_metadata is not None:
+                logger.info("Using cached player metadata")
+                return cached_metadata
+
+        # Rate limiting check
+        if not self.rate_limiter.can_make_request():
+            wait_time = self.rate_limiter.wait_time_until_next_request()
+            logger.info(f"Rate limit reached, waiting {wait_time:.2f} seconds")
+            time.sleep(wait_time)
+
+        # Record request
+        self.rate_limiter.record_request()
+
+        # Make API request
+        endpoint = "/players/nfl"
+        logger.info(f"Fetching player metadata from {endpoint}")
+
+        try:
+            response = self.session.get(
+                f"{self.base_url}{endpoint}",
+                timeout=self.timeout
+            )
+            response.raise_for_status()
+
+            metadata = response.json()
+            logger.info(f"Fetched metadata for {len(metadata)} players")
+
+            # Cache result (players data changes infrequently)
+            if self.cache_enabled:
+                self.set_cached_response(cache_key, metadata)
+
+            return metadata
+
+        except requests.exceptions.HTTPError as e:
+            logger.warning(f"Failed to fetch player metadata: {e}")
+            return {}  # Return empty dict on failure, stats will still work without metadata
+        except requests.exceptions.RequestException as e:
+            logger.warning(f"Request failed for player metadata: {e}")
+            return {}
+
+    def _transform_to_enhanced_format(self, raw_data: Dict[str, Any], season: int, week: int, player_metadata: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """
         Transform raw Sleeper data to enhanced format.
 
         Args:
-            raw_data: Raw data from Sleeper API
+            raw_data: Raw data from Sleeper API (stats only)
             season: NFL season year
             week: Week number
+            player_metadata: Player metadata from /players/nfl endpoint
 
         Returns:
-            Enhanced format data
+            Enhanced format data with stats + metadata merged
         """
         enhanced_data = {}
+        player_metadata = player_metadata or {}
 
         for player_id, player_stats in raw_data.items():
-            # Start with raw Sleeper data (already in enhanced format)
+            # Start with raw Sleeper stats
             enhanced_player = player_stats.copy()
+
+            # Merge player metadata if available
+            if player_id in player_metadata:
+                metadata = player_metadata[player_id]
+
+                # Add essential metadata fields
+                enhanced_player['player_name'] = metadata.get('full_name', '')
+                enhanced_player['first_name'] = metadata.get('first_name', '')
+                enhanced_player['last_name'] = metadata.get('last_name', '')
+                enhanced_player['position'] = metadata.get('position', '')
+                enhanced_player['team_id'] = metadata.get('team', '')  # Map 'team' to 'team_id'
+                enhanced_player['status'] = metadata.get('status', '')
+                enhanced_player['injury_status'] = metadata.get('injury_status', '')
+                enhanced_player['age'] = metadata.get('age')
+                enhanced_player['height'] = metadata.get('height', '')
+                enhanced_player['weight'] = metadata.get('weight', '')
+                enhanced_player['college'] = metadata.get('college', '')
 
             # Ensure required fields are present
             enhanced_player['player_id'] = player_id

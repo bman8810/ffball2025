@@ -95,3 +95,10 @@ ffball2025.egg-info/
 # Node.js
 package-lock.json
 node_modules/
+
+# Next.js
+.next/
+out/
+.vercel
+*.tsbuildinfo
+next-env.d.ts
