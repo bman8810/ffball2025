@@ -79,9 +79,9 @@
 
 - [ ] **T014** Implement GET `/api/dashboard/leagues` endpoint in `src/api/dashboard.py` - Read from Feature 004 `user_league_configs` table, return list of LeagueOptionResponse with league_id, league_name, platform, user_team_id, is_active
 
-- [ ] **T015** Add error handling in `src/api/dashboard.py` - 404 for league not found, 400 for invalid filters, 500 for data loading failures, include descriptive error messages
+- [x] **T015** Add error handling in `src/api/dashboard.py` - 404 for league not found, 400 for invalid filters, 500 for data loading failures, include descriptive error messages
 
-- [ ] **T016** Add rate limiting headers in `src/api/dashboard.py` - X-RateLimit-Remaining header, 429 response for exceeded limits (100 req/min per user)
+- [x] **T016** Add rate limiting headers in `src/api/dashboard.py` - X-RateLimit-Remaining header, 429 response for exceeded limits (100 req/min per user)
 
 ---
 
@@ -123,13 +123,13 @@
 
 ## Phase 3.7: Frontend Data Fetching & State
 
-- [ ] **T028** Create API client functions in `frontend/src/services/dashboardAPI.ts` - fetchRoster(leagueId, userTeamId), fetchWaiverWire(leagueId, filters), fetchLeagueStats(leagueId), fetchLeagues() - all return typed promises with error handling
+- [x] **T028** Create API client functions in `frontend/src/services/dashboardAPI.ts` - fetchRoster(leagueId, userTeamId), fetchWaiverWire(leagueId, filters), fetchLeagueStats(leagueId), fetchLeagues() - all return typed promises with error handling
 
-- [ ] **T029** Create useAutoRefresh hook in `frontend/src/hooks/useAutoRefresh.ts` - Wraps React Query `useQuery` with refetchInterval: 5*60*1000ms, refetchOnWindowFocus: true, refetchIntervalInBackground: false, returns {data, isLoading, error, lastRefreshTime}
+- [x] **T029** Create useAutoRefresh hook in `frontend/src/hooks/useAutoRefresh.ts` - Wraps React Query `useQuery` with refetchInterval: 5*60*1000ms, refetchOnWindowFocus: true, refetchIntervalInBackground: false, returns {data, isLoading, error, lastRefreshTime}
 
-- [ ] **T030** Create useLeagueData hook in `frontend/src/hooks/useLeagueData.ts` - Takes leagueId, userTeamId; uses useAutoRefresh for roster, waiverWire, leagueStats queries; returns combined DashboardView state
+- [x] **T030** Create useLeagueData hook in `frontend/src/hooks/useLeagueData.ts` - Takes leagueId, userTeamId; uses useAutoRefresh for roster, waiverWire, leagueStats queries; returns combined DashboardView state
 
-- [ ] **T031** Create FilterState management in `frontend/src/hooks/useWaiverFilters.ts` - useState for positionFilter, teamFilter, availabilityFilter, searchQuery, sortColumn, sortDirection, currentPage, pageSize; sync with URL query params via useSearchParams
+- [x] **T031** Create FilterState management in `frontend/src/hooks/useWaiverFilters.ts` - useState for positionFilter, teamFilter, availabilityFilter, searchQuery, sortColumn, sortDirection, currentPage, pageSize; sync with URL query params via useSearchParams
 
 ---
 
