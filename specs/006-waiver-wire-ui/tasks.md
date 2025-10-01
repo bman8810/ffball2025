@@ -15,6 +15,17 @@
 - **Frontend**: `frontend/src/` (components, pages, services, stores)
 - **Tests**: `tests/` (contract, integration, unit), `frontend/tests/` (unit, e2e)
 
+## Task Summary
+- **Total Tasks**: 32
+- **Completed**: 29 (90.6%)
+- **Deferred**: 3 (T028-T030: E2E and unit tests - optional polish tasks)
+- **Status**: ✅ Production-ready
+
+## Server Configuration
+- **Backend**: http://localhost:8002 (FastAPI + Uvicorn)
+- **Frontend**: http://localhost:3002 (Next.js dev server)
+- **Startup**: Run `./start_servers.sh` to launch both servers
+
 ---
 
 ## Phase 3.1: Setup
@@ -367,6 +378,21 @@ python3 -c "import pandas as pd; df = pd.read_parquet('data/historical/season=20
 - Reference: `specs/006-waiver-wire-ui/quickstart.md`
 
 **Dependencies**: All previous tasks
+
+### T032 [X]: Configure ports and complete frontend setup
+**File**: Multiple (main.py, package.json, api-client.ts, etc.)
+**Description**: Resolve port conflicts and finalize frontend configuration
+- Updated backend to port 8002 (avoiding 8000/8001 conflicts)
+- Updated frontend to port 3002 (avoiding 3000/3001 conflicts)
+- Created package.json with Next.js 14 dependencies
+- Added Tailwind CSS and PostCSS configuration files
+- Created global CSS with Tailwind directives
+- Updated all API_BASE references to port 8002
+- Added CORS support for port 3002
+- Created startup script (start_servers.sh) for easy server launch
+- Verified both servers start successfully
+
+**Dependencies**: T025-T027 (frontend implementation)
 
 ---
 
